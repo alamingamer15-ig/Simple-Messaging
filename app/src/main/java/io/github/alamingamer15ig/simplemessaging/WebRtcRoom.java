@@ -98,37 +98,62 @@ public final class WebRtcRoom {
     /** Client starts one offer after the TCP host has approved its join. */
     public synchronized void connectToHost() {
         if (host || closed || clientLink != null) return;
-        if (!nativeRegisterPeer(nativeSession, "host")) { listener.onError("Native RTC rejected host peer."); return; }
-        PeerLink link = new PeerLink("host", true);
-        clientLink = link;
-        links.put("host", link);
-        link.createOffer();
+        if (!nativeRegisterPeer(nativeSession, "host")) {
+            listener.onError("Native RTC rejected host peer.");
+            return;
+        }
+        try {
+            PeerLink link = new PeerLink("host", true);
+            clientLink = link;
+            links.put("host", link);
+            link.createOffer();
+        } catch (RuntimeException error) {
+            nativeRemovePeer(nativeSession, "host");
+            listener.onError("Could not start WebRTC connection: " + error.getMessage());
+        }
     }
 
     /** Feed a signal payload received from TcpSignaling. */
-    public void handleSignal(String fromId, JSONObject payload) {
-        if (closed || payload == null) return;
+    public synchronized void handleSignal(String fromId, JSONObject payload) {
+        if (closed || payload == null || fromId == null || fromId.isEmpty()) return;
         String type = payload.optString("type");
         if (!nativeAcceptSignal(nativeSession, fromId, type, payload.toString())) {
             listener.onError("Native RTC rejected an invalid or unexpected signal.");
             return;
         }
-        if (host && ("offer".equals(type) || "ice".equals(type))) {
-            PeerLink link = links.get(fromId);
-            if (link == null) {
-                link = new PeerLink(fromId, false);
-                links.put(fromId, link);
+        PeerLink link = null;
+        try {
+            if (host && ("offer".equals(type) || "ice".equals(type))) {
+                link = links.get(fromId);
+                if (link == null) {
+                    PeerLink created = new PeerLink(fromId, false);
+                    PeerLink existing = links.putIfAbsent(fromId, created);
+                    if (existing != null) {
+                        created.close();
+                        link = existing;
+                    } else {
+                        link = created;
+                    }
+                }
+                if ("offer".equals(type)) link.setRemoteDescription(payload);
+                else link.addIce(payload);
+            } else {
+                link = host ? links.get(fromId) : clientLink;
+                if (link == null) {
+                    listener.onError("Received WebRTC signaling before peer setup.");
+                    return;
+                }
+                if ("answer".equals(type)) link.setRemoteDescription(payload);
+                else if ("ice".equals(type)) link.addIce(payload);
             }
-            if ("offer".equals(type)) link.setRemoteDescription(payload);
-            else link.addIce(payload);
-        } else {
-            PeerLink link = host ? links.get(fromId) : clientLink;
-            if (link == null) {
-                listener.onError("Received WebRTC signaling before peer setup.");
-                return;
+        } catch (RuntimeException error) {
+            if (link != null) {
+                links.remove(fromId, link);
+                if (clientLink == link) clientLink = null;
+                try { link.close(); } catch (RuntimeException ignored) {}
             }
-            if ("answer".equals(type)) link.setRemoteDescription(payload);
-            else if ("ice".equals(type)) link.addIce(payload);
+            nativeRemovePeer(nativeSession, fromId);
+            listener.onError("WebRTC peer setup failed for " + fromId + ": " + error.getMessage());
         }
     }
 
