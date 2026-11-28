@@ -1,6 +1,7 @@
 package io.github.alamingamer15ig.simplemessaging;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
@@ -9,13 +10,21 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
+import java.util.List;
+
 public class MainActivity extends Activity {
     static { System.loadLibrary("simplemessaging"); }
+
     private View menuScreen, joinScreen, createScreen, roomScreen;
     private EditText joinName, joinIp, joinPort, createName, createPort, messageInput;
     private Switch joinAge, createAge;
-    private TextView messageLog;
+    private TextView messageLog, roomStatus, participantList;
+    private TcpSignaling.Server server;
+    private TcpSignaling.Client client;
     private boolean muted = false;
+    private boolean leavingRoom = false;
+
     private native boolean nativeValidateEndpoint(String ip, int port);
     private native void nativeSetMuted(boolean value);
 
@@ -34,6 +43,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.mute_button).setOnClickListener(v -> toggleMute());
         findViewById(R.id.send_button).setOnClickListener(v -> sendLocalMessage());
     }
+
     private void bindViews() {
         menuScreen=findViewById(R.id.menu_screen); joinScreen=findViewById(R.id.join_screen);
         createScreen=findViewById(R.id.create_screen); roomScreen=findViewById(R.id.room_screen);
@@ -41,43 +51,135 @@ public class MainActivity extends Activity {
         createName=findViewById(R.id.create_name); createPort=findViewById(R.id.create_port);
         joinAge=findViewById(R.id.join_age); createAge=findViewById(R.id.create_age);
         messageLog=findViewById(R.id.message_log); messageInput=findViewById(R.id.message_input);
+        roomStatus=findViewById(R.id.room_status); participantList=findViewById(R.id.participant_list);
         joinAge.setOnCheckedChangeListener((b,c)->findViewById(R.id.join_submit).setEnabled(c));
         createAge.setOnCheckedChangeListener((b,c)->findViewById(R.id.create_submit).setEnabled(c));
     }
+
     private void show(View target) {
         menuScreen.setVisibility(target==menuScreen?View.VISIBLE:View.GONE);
         joinScreen.setVisibility(target==joinScreen?View.VISIBLE:View.GONE);
         createScreen.setVisibility(target==createScreen?View.VISIBLE:View.GONE);
         roomScreen.setVisibility(target==roomScreen?View.VISIBLE:View.GONE);
     }
+
     private int port(EditText field) {
         try { int p=Integer.parseInt(field.getText().toString().trim()); return p>=1&&p<=65535?p:-1; }
         catch(NumberFormatException e) { return -1; }
     }
+
     private void joinRoom() {
         String name=joinName.getText().toString().trim(), ip=joinIp.getText().toString().trim();
         int p=port(joinPort);
         if(!joinAge.isChecked()) return;
-        if(name.isEmpty()||p<1||!nativeValidateEndpoint(ip,p)) { toast("Enter a name, IP address, and valid port."); return; }
-        toast("Networking is not connected yet.");
+        if(name.isEmpty() || name.length()>32 || p<1 || !nativeValidateEndpoint(ip,p)) {
+            toast("Enter a name (max 32 characters), IP address, and valid port.");
+            return;
+        }
+        findViewById(R.id.join_submit).setEnabled(false);
+        client = TcpSignaling.Client.connect(ip,p,name,new TcpSignaling.Listener() {
+            @Override public void onStatus(String message) { roomStatus.setText(message); }
+            @Override public void onJoined(String clientId, String hostName) {
+                show(roomScreen);
+                roomStatus.setText("Connected to " + hostName + ". Waiting for room details...");
+                messageLog.setText("Connected. TCP signaling is active.");
+            }
+            @Override public void onRoomState(List<String> names) { updateParticipants(names); }
+            @Override public void onClosed(String reason) {
+                if (!leavingRoom) {
+                    client = null;
+                    show(menuScreen);
+                    toast(reason);
+                }
+                findViewById(R.id.join_submit).setEnabled(joinAge.isChecked());
+            }
+        });
+        roomStatus.setText("Connecting...");
+        show(roomScreen);
     }
+
     private void createRoom() {
+        String name=createName.getText().toString().trim();
+        int p=port(createPort);
         if(!createAge.isChecked()) return;
-        if(createName.getText().toString().trim().isEmpty()||port(createPort)<1) { toast("Enter a name and valid port."); return; }
-        toast("Room hosting is not connected yet.");
+        if(name.isEmpty() || name.length()>32 || p<1) {
+            toast("Enter a name (max 32 characters) and valid port.");
+            return;
+        }
+        try {
+            server = TcpSignaling.Server.start(p,name,new TcpSignaling.Listener() {
+                @Override public void onStatus(String message) { roomStatus.setText(message); }
+                @Override public void onJoinRequest(TcpSignaling.JoinRequest request) { askHostApproval(request); }
+                @Override public void onRoomState(List<String> names) { updateParticipants(names); }
+                @Override public void onClosed(String reason) {
+                    if (!leavingRoom) {
+                        server = null;
+                        show(menuScreen);
+                        toast(reason);
+                    }
+                }
+            });
+            show(roomScreen);
+            roomStatus.setText("Room hosted. Waiting for participants...");
+            messageLog.setText("Room created. Incoming participants require your approval.");
+            updateParticipants(java.util.Collections.singletonList(name));
+        } catch (IOException error) {
+            toast("Could not host on that port: " + error.getMessage());
+        }
     }
+
+    private void askHostApproval(TcpSignaling.JoinRequest request) {
+        new AlertDialog.Builder(this)
+            .setTitle("Join request")
+            .setMessage(request.name + " wants to join your room.")
+            .setPositiveButton("Approve", (dialog, which) -> {
+                if (server != null) server.approve(request.id);
+            })
+            .setNegativeButton("Reject", (dialog, which) -> {
+                if (server != null) server.reject(request.id,"The host declined your request.");
+            })
+            .setOnCancelListener(dialog -> {
+                if (server != null) server.reject(request.id,"The host did not approve the request.");
+            })
+            .show();
+    }
+
+    private void updateParticipants(List<String> names) {
+        StringBuilder text = new StringBuilder("Participants (" + names.size() + "/8):");
+        for (String name : names) text.append("\n• ").append(name);
+        participantList.setText(text.toString());
+        roomStatus.setText("Connected · " + names.size() + "/8 participants");
+    }
+
     private void toggleMute() {
         muted=!muted; nativeSetMuted(muted);
         ((Button)findViewById(R.id.mute_button)).setText(muted?"Unmute microphone":"Mute microphone");
     }
+
     private void sendLocalMessage() {
         String s=messageInput.getText().toString().trim(); if(s.isEmpty()) return;
         messageLog.append("\nYou: "+s); messageInput.setText("");
-        toast("Local preview only; chat transport is not connected.");
+        toast("Chat transport will be added after WebRTC integration.");
     }
+
     private void leaveRoom() {
+        leavingRoom = true;
+        if (client != null) { client.close(); client = null; }
+        if (server != null) { server.close(); server = null; }
         muted=true; nativeSetMuted(true);
-        stopService(new android.content.Intent(this,CallOverlayService.class)); show(menuScreen);
+        stopService(new android.content.Intent(this,TcpSignaling.class));
+        stopService(new android.content.Intent(this,CallOverlayService.class));
+        leavingRoom = false;
+        joinAge.setChecked(false);
+        createAge.setChecked(false);
+        show(menuScreen);
     }
-    private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_SHORT).show(); }
+
+    @Override protected void onDestroy() {
+        if (client != null) client.close();
+        if (server != null) server.close();
+        super.onDestroy();
+    }
+
+    private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
 }
