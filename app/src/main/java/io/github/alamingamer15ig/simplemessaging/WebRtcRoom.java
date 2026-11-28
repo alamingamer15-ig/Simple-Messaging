@@ -38,7 +38,7 @@ public final class WebRtcRoom {
     private static final String DATA_LABEL = "simple-messaging-chat";
 
     public interface Signaler {
-        void send(JSONObject packet) throws Exception;
+        void send(String peerId, JSONObject packet) throws Exception;
     }
 
     public interface Listener {
@@ -148,8 +148,8 @@ public final class WebRtcRoom {
         return packet;
     }
 
-    private void emit(JSONObject packet) {
-        try { signaler.send(packet); }
+    private void emit(String peerId, JSONObject packet) {
+        try { signaler.send(peerId, packet); }
         catch (Exception error) { listener.onError("Signaling failed: " + error.getMessage()); }
     }
 
@@ -181,7 +181,7 @@ public final class WebRtcRoom {
                         packet.put("sdp_mid", candidate.sdpMid);
                         packet.put("sdp_mline_index", candidate.sdpMLineIndex);
                         packet.put("candidate", candidate.sdp);
-                        emit(packet);
+                        emit(id, packet);
                     } catch (JSONException error) { listener.onError(error.getMessage()); }
                 }
                 @Override public void onIceCandidatesRemoved(IceCandidate[] candidates) {}
@@ -262,6 +262,9 @@ public final class WebRtcRoom {
                     ? SessionDescription.Type.OFFER : SessionDescription.Type.ANSWER;
             pc.setRemoteDescription(new SdpObserver() {
                 @Override public void onSetSuccess() {
+                    remoteDescriptionSet = true;
+                    for (IceCandidate ice : pendingIce) pc.addIceCandidate(ice);
+                    pendingIce.clear();
                     if (sdpType == SessionDescription.Type.OFFER) createAnswer();
                 }
                 @Override public void onSetFailure(String error) { listener.onError(error); }
@@ -292,11 +295,17 @@ public final class WebRtcRoom {
             }, new MediaConstraints());
         }
 
+        final java.util.List<IceCandidate> pendingIce = new java.util.concurrent.CopyOnWriteArrayList<>();
+        volatile boolean remoteDescriptionSet;
+
         void addIce(JSONObject packet) {
             String mid = packet.optString("sdp_mid", null);
             int line = packet.optInt("sdp_mline_index", 0);
             String candidate = packet.optString("candidate", "");
-            if (!candidate.isEmpty()) pc.addIceCandidate(new IceCandidate(mid, line, candidate));
+            if (!candidate.isEmpty()) {
+                IceCandidate ice = new IceCandidate(mid, line, candidate);
+                if (remoteDescriptionSet) pc.addIceCandidate(ice); else pendingIce.add(ice);
+            }
         }
 
         void close() {
