@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         }
     };
 
-    private native boolean nativeValidateEndpoint(String ip, int port);
+    private native boolean nativeValidateEndpoint(String ip, int port);\n    private native void nativeSetLogPath(String path);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -90,7 +90,7 @@ public class MainActivity extends Activity {
         catch(NumberFormatException e) { return -1; }
     }
 
-    private void joinRoom() {
+    private void joinRoom() {\n        AppLogger.info("ROOM", "Join requested");
         String name=joinName.getText().toString().trim(), ip=joinIp.getText().toString().trim();
         int p=port(joinPort);
         if(!joinAge.isChecked()) return;
@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
         show(roomScreen);
     }
 
-    private void createRoom() {
+    private void createRoom() {\n        AppLogger.info("ROOM", "Host room requested");
         String name=createName.getText().toString().trim();
         int p=port(createPort);
         if(!createAge.isChecked()) return;
@@ -199,11 +199,11 @@ public class MainActivity extends Activity {
         } catch (IOException error) {
             closeMediaRoom();
             if (server != null) { server.close(); server = null; }
-            toast("Could not host on that port: " + error.getMessage());
+            AppLogger.error("ROOM", "Room creation failed", error);\n            toast("Could not host on that port: " + error.getMessage());
         } catch (RuntimeException error) {
             closeMediaRoom();
             if (server != null) { server.close(); server = null; }
-            toast("Could not initialize voice: " + error.getMessage());
+            AppLogger.error("RTC", "Voice initialization failed", error);\n            toast("Could not initialize voice: " + error.getMessage());
         }
     }
 
@@ -256,8 +256,8 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("Join request")
             .setMessage(request.name + " wants to join your room.")
-            .setPositiveButton("Approve", (dialog, which) -> { if (server != null) server.approve(request.id); })
-            .setNegativeButton("Reject", (dialog, which) -> { if (server != null) server.reject(request.id,"The host declined your request."); })
+            .setPositiveButton("Approve", (dialog, which) -> { AppLogger.info("ROOM", "Host approved a join request"); if (server != null) server.approve(request.id); })
+            .setNegativeButton("Reject", (dialog, which) -> { AppLogger.info("ROOM", "Host rejected a join request"); if (server != null) server.reject(request.id,"The host declined your request."); })
             .setOnCancelListener(dialog -> { if (server != null) server.reject(request.id,"The host did not approve the request."); })
             .show();
     }
@@ -335,7 +335,7 @@ public class MainActivity extends Activity {
         mediaRoom.sendChat(message);
     }
 
-    private void leaveRoom() {
+    private void leaveRoom() {\n        AppLogger.info("ROOM", "Leaving room");
         leavingRoom = true;
         closeMediaRoom();
         if (client != null) { client.close(); client = null; }
@@ -350,7 +350,7 @@ public class MainActivity extends Activity {
         show(menuScreen);
     }
 
-    private void closeMediaRoom() {
+    private void closeMediaRoom() {\n        AppLogger.info("RTC", "Closing media room");
         int mappedPort = hostedPort;
         hostedPort = 0;
         if (mappedPort > 0) {
@@ -368,7 +368,7 @@ public class MainActivity extends Activity {
         CallAudioState.removeListener(callAudioListener);
         if (client != null) client.close();
         if (server != null) server.close();
-        super.onDestroy();
+        AppLogger.info("APP", "Application activity destroyed");\n        super.onDestroy();
     }
 
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
