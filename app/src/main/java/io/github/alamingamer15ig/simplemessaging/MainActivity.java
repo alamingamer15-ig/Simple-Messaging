@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         bindViews();
         audioController = new AudioManagerController(this);
-        CallAudioState.addListener(callAudioListener)
+        CallAudioState.addListener(callAudioListener);
         show(menuScreen);
         findViewById(R.id.open_join).setOnClickListener(v -> show(joinScreen));
         findViewById(R.id.open_create).setOnClickListener(v -> show(createScreen));
@@ -306,7 +306,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         closeMediaRoom();
-        CallAudioState.removeListener(callAudioListener)
+        CallAudioState.removeListener(callAudioListener);
         if (client != null) client.close();
         if (server != null) server.close();
         super.onDestroy();
