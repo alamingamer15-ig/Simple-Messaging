@@ -32,7 +32,7 @@
 <TextView android:id="@+id/message_log" android:layout_width="match_parent" android:layout_height="220dp" android:gravity="top" android:padding="8dp" android:text="Messages appear here."/>
 <EditText android:id="@+id/message_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Message"/>
 <Button android:id="@+id/send_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Send"/>
-<Button android:id="@+id/mute_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mute microphone"/>
+<Button android:id="@+id/speaker_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Use speaker"/>\n<Button android:id="@+id/mute_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mute microphone"/>
 <Button android:id="@+id/leave_room" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Leave"/>
 </LinearLayout>
 </LinearLayout></ScrollView>
