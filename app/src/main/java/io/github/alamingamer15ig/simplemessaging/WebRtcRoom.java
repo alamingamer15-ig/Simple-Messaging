@@ -53,7 +53,6 @@ public final class WebRtcRoom {
     private final boolean host;
     private final PeerConnectionFactory factory;
     private final AudioSource audioSource;
-    private final AudioTrack audioTrack;
     private final Map<String, PeerLink> links = new ConcurrentHashMap<>();
     private volatile boolean closed;
     private PeerLink clientLink;
@@ -78,8 +77,6 @@ public final class WebRtcRoom {
                 .createPeerConnectionFactory();
 
         audioSource = factory.createAudioSource(new MediaConstraints());
-        audioTrack = factory.createAudioTrack(AUDIO_TRACK_ID, audioSource);
-        audioTrack.setEnabled(true);
     }
 
     public static WebRtcRoom createHost(Context context, Signaler signaler, Listener listener) {
@@ -173,8 +170,10 @@ public final class WebRtcRoom {
     private final class PeerLink {
         final String id;
         final PeerConnection pc;
+        final AudioTrack localAudioTrack;
         volatile DataChannel dataChannel;
         volatile boolean gotRemoteDataChannel;
+        volatile boolean linkClosed;
 
         PeerLink(String id, boolean createDataChannel) {
             this.id = id;
@@ -183,7 +182,9 @@ public final class WebRtcRoom {
             config.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
             config.portAllocatorMinPort = 40000;
             config.portAllocatorMaxPort = 40031;
-            pc = factory.createPeerConnection(config, new PeerConnection.Observer() {
+            PeerConnection created;
+            try {
+                created = factory.createPeerConnection(config, new PeerConnection.Observer() {
                 @Override public void onSignalingChange(PeerConnection.SignalingState state) {}
                 @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state) {
                     listener.onState("WebRTC " + id + ": " + state.name());
@@ -212,17 +213,31 @@ public final class WebRtcRoom {
                 @Override public void onRenegotiationNeeded() {}
                 @Override public void onAddTrack(RtpReceiver receiver, org.webrtc.MediaStream[] streams) {}
                 @Override public void onTrack(org.webrtc.RtpTransceiver transceiver) {}
-            });
-            if (pc == null) {
-                listener.onError("Could not create a WebRTC peer connection.");
-                return;
+                });
+            } catch (RuntimeException error) {
+                throw new IllegalStateException("WebRTC peer creation failed for " + id + ": " + error.getMessage(), error);
             }
-            pc.addTrack(audioTrack, Collections.singletonList("simple-messaging-stream"));
-            if (createDataChannel) {
-                DataChannel.Init init = new DataChannel.Init();
-                init.ordered = true;
-                attachDataChannel(pc.createDataChannel(DATA_LABEL, init));
+            if (created == null) {
+                throw new IllegalStateException("Could not create a WebRTC peer connection for " + id + ".");
             }
+            pc = created;
+            AudioTrack track;
+            try {
+                track = factory.createAudioTrack(AUDIO_TRACK_ID + "-" + id, audioSource);
+                if (track == null) throw new IllegalStateException("Could not create local audio track.");
+                track.setEnabled(true);
+                pc.addTrack(track, Collections.singletonList("simple-messaging-stream"));
+                if (createDataChannel) {
+                    DataChannel.Init init = new DataChannel.Init();
+                    init.ordered = true;
+                    attachDataChannel(pc.createDataChannel(DATA_LABEL, init));
+                }
+            } catch (RuntimeException error) {
+                try { pc.close(); } catch (RuntimeException ignored) {}
+                try { pc.dispose(); } catch (RuntimeException ignored) {}
+                throw new IllegalStateException("Could not initialize WebRTC media for " + id + ": " + error.getMessage(), error);
+            }
+            localAudioTrack = track;
         }
 
         void attachDataChannel(DataChannel channel) {
@@ -328,6 +343,8 @@ public final class WebRtcRoom {
         }
 
         void close() {
+            if (linkClosed) return;
+            linkClosed = true;
             nativeRemovePeer(nativeSession, id);
             if (dataChannel != null) {
                 dataChannel.unregisterObserver();
@@ -335,14 +352,23 @@ public final class WebRtcRoom {
                 dataChannel.dispose();
                 dataChannel = null;
             }
-            if (pc != null) pc.close();
-            if (pc != null) pc.dispose();
+            try { localAudioTrack.dispose(); } catch (RuntimeException ignored) {}
+            try { pc.close(); } catch (RuntimeException ignored) {}
+            try { pc.dispose(); } catch (RuntimeException ignored) {}
         }
     }
 
     public void setMuted(boolean muted) {
+        if (closed) return;
         nativeSetRtcMuted(nativeSession, muted);
-        audioTrack.setEnabled(!muted);
+        for (PeerLink link : links.values()) {
+            if (!link.linkClosed) {
+                try { link.localAudioTrack.setEnabled(!muted); }
+                catch (RuntimeException error) {
+                    listener.onError("Could not update microphone state for " + link.id + ": " + error.getMessage());
+                }
+            }
+        }
     }
 
     public void close() {
@@ -350,8 +376,6 @@ public final class WebRtcRoom {
         closed = true;
         for (PeerLink link : links.values()) link.close();
         links.clear();
-        audioTrack.setEnabled(false);
-        audioTrack.dispose();
         audioSource.dispose();
         factory.dispose();
         nativeCloseSession(nativeSession);
