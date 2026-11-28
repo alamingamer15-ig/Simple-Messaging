@@ -1,7 +1,19 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(simplemessaging LANGUAGES CXX)
-add_library(simplemessaging SHARED native_core.cpp)
+
+get_filename_component(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../" ABSOLUTE)
+
+add_library(simplemessaging SHARED
+    jni_bridge.cpp
+    ${REPOSITORY_ROOT}/native/rtc_session.cpp
+)
+
+target_include_directories(simplemessaging PRIVATE
+    ${REPOSITORY_ROOT}/native
+)
+
 target_compile_features(simplemessaging PRIVATE cxx_std_17)
 target_compile_options(simplemessaging PRIVATE -Wall -Wextra -Wpedantic)
+
 find_library(log-lib log)
 target_link_libraries(simplemessaging ${log-lib})
