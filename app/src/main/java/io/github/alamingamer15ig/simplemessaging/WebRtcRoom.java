@@ -73,6 +73,7 @@ public final class WebRtcRoom {
         this.host = host;
         this.signaler = signaler;
         this.listener = listener;
+        AppLogger.info("RTC", host ? "Creating host WebRTC room" : "Creating client WebRTC room");
         nativeSession = nativeCreateSession(host);
         if (nativeSession == 0) throw new IllegalStateException("Could not create native RTC session.");
 
@@ -211,6 +212,7 @@ public final class WebRtcRoom {
                     try {
                         operation.run();
                     } catch (RuntimeException error) {
+                        AppLogger.error("RTC", "RTC worker error", error);
                         listener.onError("RTC worker error: " + error.getMessage());
                     }
                 }
@@ -228,7 +230,7 @@ public final class WebRtcRoom {
 
     private void emit(String peerId, JSONObject packet) {
         try { signaler.send(peerId, packet); }
-        catch (Exception error) { listener.onError("Signaling failed: " + error.getMessage()); }
+        catch (Exception error) { AppLogger.error("RTC", "Could not send signaling packet", error); listener.onError("Signaling failed: " + error.getMessage()); }
     }
 
     private final class PeerLink {
@@ -251,6 +253,7 @@ public final class WebRtcRoom {
                 created = factory.createPeerConnection(config, new PeerConnection.Observer() {
                 @Override public void onSignalingChange(PeerConnection.SignalingState state) {}
                 @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state) {
+                    AppLogger.info("RTC", "Peer " + id + " ICE state: " + state.name());
                     listener.onState("WebRTC " + id + ": " + state.name());
                     if (state == PeerConnection.IceConnectionState.FAILED ||
                             state == PeerConnection.IceConnectionState.CLOSED) {
@@ -442,6 +445,7 @@ public final class WebRtcRoom {
 
     public void close() {
         if (closed) return;
+        AppLogger.info("RTC", "WebRTC room close requested");
         closed = true;
         try {
             rtcExecutor.execute(() -> {
