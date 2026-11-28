@@ -30,6 +30,10 @@ public class MainActivity extends Activity {
     private volatile int hostedPort = 0;
     private native boolean nativeUpnpMapTcp(int port);
     private native void nativeUpnpUnmapTcp(int port);
+    private native boolean nativeUpnpMapUdpRange(int first, int last);
+    private native void nativeUpnpUnmapUdpRange(int first, int last);
+    private static final int WEBRTC_MIN_PORT = 40000;
+    private static final int WEBRTC_MAX_PORT = 40031;
     private static final int REQUEST_OVERLAY_PERMISSION = 703;
 
     private final CallAudioState.Listener callAudioListener = new CallAudioState.Listener() {
@@ -213,7 +217,15 @@ public class MainActivity extends Activity {
                 lock.setReferenceCounted(false);
                 lock.acquire();
             }
-            if (add) return nativeUpnpMapTcp(port);
+            if (add) {
+                if (!nativeUpnpMapTcp(port)) return false;
+                if (!nativeUpnpMapUdpRange(WEBRTC_MIN_PORT, WEBRTC_MAX_PORT)) {
+                    nativeUpnpUnmapTcp(port);
+                    return false;
+                }
+                return true;
+            }
+            nativeUpnpUnmapUdpRange(WEBRTC_MIN_PORT, WEBRTC_MAX_PORT);
             nativeUpnpUnmapTcp(port);
             return true;
         } catch (RuntimeException error) {
@@ -232,10 +244,10 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 if (hostedPort != port) return;
                 if (mapped) {
-                    toast("UPnP mapped TCP port " + port + ". Router forwarding is automatic.");
+                    toast("UPnP mapped TCP " + port + " and UDP " + WEBRTC_MIN_PORT + "–" + WEBRTC_MAX_PORT + ".");
                 } else {
-                    toast("UPnP gateway not found or mapping rejected. For internet hosting, manually forward TCP port "
-                            + port + " on your router.");
+                    toast("UPnP mapping unavailable. Manually forward TCP " + port + " and UDP "
+                            + WEBRTC_MIN_PORT + "–" + WEBRTC_MAX_PORT + " on your router.");
                 }
             });
         }, "upnp-port-mapping").start();
