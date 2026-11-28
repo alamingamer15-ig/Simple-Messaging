@@ -150,6 +150,7 @@ public final class TcpSignaling {
                     sendError(writer, "That name is already being used in this room.");
                     return;
                 }
+                peer.requestedName = name;
                 pending.put(id, peer);
                 JoinRequest joinRequest = new JoinRequest(id, name);
                 post(main, () -> listener.onJoinRequest(joinRequest));
