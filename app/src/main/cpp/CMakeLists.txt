@@ -6,7 +6,7 @@ get_filename_component(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../../../
 add_library(simplemessaging SHARED
     jni_bridge.cpp
     ${REPOSITORY_ROOT}/native/rtc_session.cpp
-    ${REPOSITORY_ROOT}/native/upnp_igd.cpp
+    ${REPOSITORY_ROOT}/native/upnp_igd.cpp\n    ${REPOSITORY_ROOT}/native/logger.cpp
 )
 
 target_include_directories(simplemessaging PRIVATE
