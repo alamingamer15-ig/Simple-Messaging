@@ -339,7 +339,7 @@ public class MainActivity extends Activity {
     }
 
     private void appendChatMessage(String message) {
-        messageLog.append("\\n" + message);
+        messageLog.append("\n" + message);
         messageScroll.post(() -> messageScroll.fullScroll(View.FOCUS_DOWN));
     }
 
