@@ -45,7 +45,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         bindViews();
         audioController = new AudioManagerController(this);
-        CallAudioState.register(callAudioListener);
+        CallAudioState.addListener(callAudioListener)
         show(menuScreen);
         findViewById(R.id.open_join).setOnClickListener(v -> show(joinScreen));
         findViewById(R.id.open_create).setOnClickListener(v -> show(createScreen));
@@ -223,9 +223,6 @@ public class MainActivity extends Activity {
         muted = value;
         if (mediaRoom != null) {
             mediaRoom.setMuted(value);
-            android.content.Intent sync = new android.content.Intent(this, CallOverlayService.class)
-                .setAction(CallOverlayService.SYNC_STATE);
-            startService(sync);
         }
         View muteButton = findViewById(R.id.mute_button);
         if (muteButton instanceof Button) {
@@ -309,7 +306,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         closeMediaRoom();
-        CallAudioState.unregister(callAudioListener);
+        CallAudioState.removeListener(callAudioListener)
         if (client != null) client.close();
         if (server != null) server.close();
         super.onDestroy();
