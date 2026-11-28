@@ -10,6 +10,7 @@ Native Android IP-to-IP messaging and voice-chat application.
 - Scrollable classic UI designed to tolerate portrait and landscape
 - Required age self-confirmation switch on both Join and Create
 - Direct TCP room signaling with UTF-8 JSON-line packets
+- UPnP IGD discovery and automatic TCP mapping for the host's signaling port; mapping is removed when the host leaves
 - Host-controlled join approval and rejection
 - Eight-participant limit including the host
 - Duplicate participant-name rejection (case-insensitive)
@@ -29,7 +30,8 @@ TCP room creation, joining, host approval, participant updates, and disconnect h
 - The native C++ layer controls RTC session state and validates/routes signaling decisions; the actual `PeerConnection`, audio source/track, and DataChannel objects are currently provided by the WebRTC Android SDK's Java API. This is not yet a direct `webrtc::PeerConnection` C++ engine integration
 - Current topology is host-star: each client has a peer connection to the host. The host can hear each client and each client can hear the host, but client-to-client audio mixing/forwarding is not implemented
 - The host relays chat DataChannel messages between connected participants
-- No STUN or TURN servers are configured. ICE host candidates generally work on the same reachable LAN; internet/NAT traversal is not guaranteed, even when the TCP signaling port is reachable
+- UPnP currently maps the TCP signaling port only. WebRTC's dynamically allocated UDP media ports are not yet pinned/mapped, so this alone does not make voice reachable over the public internet
+- No STUN or TURN servers are configured. CGNAT is explicitly unsupported. UPnP helps only when the router exposes a compatible IGD interface and the ISP provides a reachable public IPv4 address; otherwise the user must manually forward the required ports. If the network uses CGNAT, internet hosting is unsupported
 - The foreground service and overlay share mute state with the activity while the app process remains alive; this still needs physical-device testing across backgrounding and process recreation
 - Reconnection after network loss is not implemented
 
