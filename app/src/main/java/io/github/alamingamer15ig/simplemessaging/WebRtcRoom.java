@@ -1,0 +1,326 @@
+package io.github.alamingamer15ig.simplemessaging;
+
+import android.content.Context;
+import android.util.Log;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.webrtc.AudioSource;
+import org.webrtc.AudioTrack;
+import org.webrtc.DataChannel;
+import org.webrtc.DefaultVideoDecoderFactory;
+import org.webrtc.DefaultVideoEncoderFactory;
+import org.webrtc.IceCandidate;
+import org.webrtc.MediaConstraints;
+import org.webrtc.PeerConnection;
+import org.webrtc.PeerConnectionFactory;
+import org.webrtc.RtpReceiver;
+import org.webrtc.SdpObserver;
+import org.webrtc.SessionDescription;
+
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Audio + text WebRTC room transport. The host is the hub: clients connect
+ * only to the host, and the host relays chat DataChannel messages.
+ *
+ * No STUN/TURN servers are configured. This supports networks where the
+ * peers' UDP host candidates are mutually reachable (typically the same LAN).
+ */
+public final class WebRtcRoom {
+    private static final String TAG = "WebRtcRoom";
+    private static final String AUDIO_TRACK_ID = "simple-messaging-audio";
+    private static final String DATA_LABEL = "simple-messaging-chat";
+
+    public interface Signaler {
+        void send(JSONObject packet) throws Exception;
+    }
+
+    public interface Listener {
+        void onState(String state);
+        void onChat(String fromId, String message);
+        void onError(String message);
+    }
+
+    private final Context context;
+    private final Listener listener;
+    private final Signaler signaler;
+    private final boolean host;
+    private final PeerConnectionFactory factory;
+    private final AudioSource audioSource;
+    private final AudioTrack audioTrack;
+    private final Map<String, PeerLink> links = new ConcurrentHashMap<>();
+    private volatile boolean closed;
+    private PeerLink clientLink;
+
+    private WebRtcRoom(Context context, boolean host, Signaler signaler, Listener listener) {
+        this.context = context.getApplicationContext();
+        this.host = host;
+        this.signaler = signaler;
+        this.listener = listener;
+
+        PeerConnectionFactory.InitializationOptions options =
+                PeerConnectionFactory.InitializationOptions.builder(this.context)
+                        .setEnableInternalTracer(false)
+                        .createInitializationOptions();
+        PeerConnectionFactory.initialize(options);
+        PeerConnectionFactory.Options factoryOptions = new PeerConnectionFactory.Options();
+        factory = PeerConnectionFactory.builder()
+                .setOptions(factoryOptions)
+                .createPeerConnectionFactory();
+
+        audioSource = factory.createAudioSource(new MediaConstraints());
+        audioTrack = factory.createAudioTrack(AUDIO_TRACK_ID, audioSource);
+        audioTrack.setEnabled(true);
+    }
+
+    public static WebRtcRoom createHost(Context context, Signaler signaler, Listener listener) {
+        return new WebRtcRoom(context, true, signaler, listener);
+    }
+
+    public static WebRtcRoom createClient(Context context, Signaler signaler, Listener listener) {
+        return new WebRtcRoom(context, false, signaler, listener);
+    }
+
+    /** Client starts one offer after the TCP host has approved its join. */
+    public synchronized void connectToHost() {
+        if (host || closed || clientLink != null) return;
+        PeerLink link = new PeerLink("host", true);
+        clientLink = link;
+        links.put("host", link);
+        link.createOffer();
+    }
+
+    /** Feed a signal payload received from TcpSignaling. */
+    public void handleSignal(String fromId, JSONObject payload) {
+        if (closed || payload == null) return;
+        String type = payload.optString("type");
+        if (host && "offer".equals(type)) {
+            PeerLink link = links.get(fromId);
+            if (link == null) {
+                link = new PeerLink(fromId, false);
+                links.put(fromId, link);
+            }
+            link.setRemoteDescription(payload);
+        } else {
+            PeerLink link = host ? links.get(fromId) : clientLink;
+            if (link == null) {
+                listener.onError("Received WebRTC signaling before peer setup.");
+                return;
+            }
+            if ("answer".equals(type)) link.setRemoteDescription(payload);
+            else if ("ice".equals(type)) link.addIce(payload);
+        }
+    }
+
+    public void sendChat(String message) {
+        if (closed || message == null || message.trim().isEmpty()) return;
+        String clean = message.trim();
+        if (host) {
+            for (PeerLink link : links.values()) {
+                if (link.dataChannel != null) link.sendData(clean);
+            }
+            listener.onChat("You", clean);
+        } else if (clientLink != null && clientLink.dataChannel != null) {
+            clientLink.sendData(clean);
+            listener.onChat("You", clean);
+        } else {
+            listener.onError("Chat channel is not connected yet.");
+        }
+    }
+
+    private void relayChat(String fromId, String message) {
+        if (!host || closed) return;
+        for (Map.Entry<String, PeerLink> entry : links.entrySet()) {
+            if (!entry.getKey().equals(fromId)) entry.getValue().sendData(message);
+        }
+        listener.onChat(fromId, message);
+    }
+
+    private JSONObject signal(String type) throws JSONException {
+        JSONObject packet = new JSONObject();
+        packet.put("type", type);
+        return packet;
+    }
+
+    private void emit(JSONObject packet) {
+        try { signaler.send(packet); }
+        catch (Exception error) { listener.onError("Signaling failed: " + error.getMessage()); }
+    }
+
+    private final class PeerLink {
+        final String id;
+        final PeerConnection pc;
+        volatile DataChannel dataChannel;
+        volatile boolean gotRemoteDataChannel;
+
+        PeerLink(String id, boolean createDataChannel) {
+            this.id = id;
+            PeerConnection.RTCConfiguration config =
+                    new PeerConnection.RTCConfiguration(Collections.emptyList());
+            config.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
+            pc = factory.createPeerConnection(config, new PeerConnection.Observer() {
+                @Override public void onSignalingChange(PeerConnection.SignalingState state) {}
+                @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state) {
+                    listener.onState("WebRTC " + id + ": " + state.name());
+                    if (state == PeerConnection.IceConnectionState.FAILED ||
+                            state == PeerConnection.IceConnectionState.CLOSED) {
+                        if (host) links.remove(id);
+                    }
+                }
+                @Override public void onIceConnectionReceivingChange(boolean receiving) {}
+                @Override public void onIceGatheringChange(PeerConnection.IceGatheringState state) {}
+                @Override public void onIceCandidate(IceCandidate candidate) {
+                    try {
+                        JSONObject packet = signal("ice");
+                        packet.put("sdp_mid", candidate.sdpMid);
+                        packet.put("sdp_mline_index", candidate.sdpMLineIndex);
+                        packet.put("candidate", candidate.sdp);
+                        emit(packet);
+                    } catch (JSONException error) { listener.onError(error.getMessage()); }
+                }
+                @Override public void onIceCandidatesRemoved(IceCandidate[] candidates) {}
+                @Override public void onAddStream(org.webrtc.MediaStream stream) {}
+                @Override public void onRemoveStream(org.webrtc.MediaStream stream) {}
+                @Override public void onDataChannel(DataChannel channel) {
+                    attachDataChannel(channel);
+                }
+                @Override public void onRenegotiationNeeded() {}
+                @Override public void onAddTrack(RtpReceiver receiver, org.webrtc.MediaStream[] streams) {}
+                @Override public void onTrack(org.webrtc.RtpTransceiver transceiver) {}
+            });
+            if (pc == null) {
+                listener.onError("Could not create a WebRTC peer connection.");
+                return;
+            }
+            pc.addTrack(audioTrack, Collections.singletonList("simple-messaging-stream"));
+            if (createDataChannel) {
+                DataChannel.Init init = new DataChannel.Init();
+                init.ordered = true;
+                attachDataChannel(pc.createDataChannel(DATA_LABEL, init));
+            }
+        }
+
+        void attachDataChannel(DataChannel channel) {
+            if (channel == null) return;
+            dataChannel = channel;
+            channel.registerObserver(new DataChannel.Observer() {
+                @Override public void onBufferedAmountChange(long previousAmount) {}
+                @Override public void onStateChange() {
+                    listener.onState("Chat channel " + id + ": " + channel.state().name());
+                }
+                @Override public void onMessage(DataChannel.Buffer buffer) {
+                    if (buffer.binary) return;
+                    ByteBuffer data = buffer.data.slice();
+                    byte[] bytes = new byte[data.remaining()];
+                    data.get(bytes);
+                    String message = new String(bytes, StandardCharsets.UTF_8);
+                    if (host) relayChat(id, message);
+                    else listener.onChat(id, message);
+                }
+            });
+        }
+
+        void sendData(String message) {
+            DataChannel channel = dataChannel;
+            if (channel == null || channel.state() != DataChannel.State.OPEN) return;
+            ByteBuffer data = ByteBuffer.wrap(message.getBytes(StandardCharsets.UTF_8));
+            channel.send(new DataChannel.Buffer(data, false));
+        }
+
+        void createOffer() {
+            pc.createOffer(new SdpObserver() {
+                @Override public void onCreateSuccess(SessionDescription description) {
+                    pc.setLocalDescription(new SdpObserver() {
+                        @Override public void onSetSuccess() {
+                            try {
+                                JSONObject packet = signal("offer");
+                                packet.put("sdp", description.description);
+                                emit(packet);
+                            } catch (JSONException error) { listener.onError(error.getMessage()); }
+                        }
+                        @Override public void onSetFailure(String error) { listener.onError(error); }
+                        @Override public void onCreateSuccess(SessionDescription s) {}
+                        @Override public void onCreateFailure(String error) {}
+                    }, description);
+                }
+                @Override public void onSetSuccess() {}
+                @Override public void onCreateFailure(String error) { listener.onError(error); }
+                @Override public void onSetFailure(String error) { listener.onError(error); }
+            }, new MediaConstraints());
+        }
+
+        void setRemoteDescription(JSONObject packet) {
+            String type = packet.optString("type");
+            String sdp = packet.optString("sdp");
+            SessionDescription.Type sdpType = "offer".equals(type)
+                    ? SessionDescription.Type.OFFER : SessionDescription.Type.ANSWER;
+            pc.setRemoteDescription(new SdpObserver() {
+                @Override public void onSetSuccess() {
+                    if (sdpType == SessionDescription.Type.OFFER) createAnswer();
+                }
+                @Override public void onSetFailure(String error) { listener.onError(error); }
+                @Override public void onCreateSuccess(SessionDescription s) {}
+                @Override public void onCreateFailure(String error) {}
+            }, new SessionDescription(sdpType, sdp));
+        }
+
+        void createAnswer() {
+            pc.createAnswer(new SdpObserver() {
+                @Override public void onCreateSuccess(SessionDescription description) {
+                    pc.setLocalDescription(new SdpObserver() {
+                        @Override public void onSetSuccess() {
+                            try {
+                                JSONObject packet = signal("answer");
+                                packet.put("sdp", description.description);
+                                emit(packet);
+                            } catch (JSONException error) { listener.onError(error.getMessage()); }
+                        }
+                        @Override public void onSetFailure(String error) { listener.onError(error); }
+                        @Override public void onCreateSuccess(SessionDescription s) {}
+                        @Override public void onCreateFailure(String error) {}
+                    }, description);
+                }
+                @Override public void onSetSuccess() {}
+                @Override public void onCreateFailure(String error) { listener.onError(error); }
+                @Override public void onSetFailure(String error) { listener.onError(error); }
+            }, new MediaConstraints());
+        }
+
+        void addIce(JSONObject packet) {
+            String mid = packet.optString("sdp_mid", null);
+            int line = packet.optInt("sdp_mline_index", 0);
+            String candidate = packet.optString("candidate", "");
+            if (!candidate.isEmpty()) pc.addIceCandidate(new IceCandidate(mid, line, candidate));
+        }
+
+        void close() {
+            if (dataChannel != null) {
+                dataChannel.unregisterObserver();
+                dataChannel.close();
+                dataChannel.dispose();
+                dataChannel = null;
+            }
+            if (pc != null) pc.close();
+            if (pc != null) pc.dispose();
+        }
+    }
+
+    public void setMuted(boolean muted) { audioTrack.setEnabled(!muted); }
+
+    public void close() {
+        if (closed) return;
+        closed = true;
+        for (PeerLink link : links.values()) link.close();
+        links.clear();
+        audioTrack.setEnabled(false);
+        audioTrack.dispose();
+        audioSource.dispose();
+        factory.dispose();
+    }
+}
