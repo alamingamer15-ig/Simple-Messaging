@@ -95,3 +95,20 @@ Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpUnmapTcp(
     if (port >= 1 && port <= 65535)
         simple_messaging::upnp::unmap_tcp_port(static_cast<std::uint16_t>(port));
 }
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpMapUdpRange(
+        JNIEnv*, jobject, jint first, jint last) {
+    if (first < 1 || first > 65535 || last < first || last > 65535) return JNI_FALSE;
+    return simple_messaging::upnp::map_udp_range(
+            static_cast<std::uint16_t>(first), static_cast<std::uint16_t>(last))
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpUnmapUdpRange(
+        JNIEnv*, jobject, jint first, jint last) {
+    if (first >= 1 && first <= 65535 && last >= first && last <= 65535)
+        simple_messaging::upnp::unmap_udp_range(
+                static_cast<std::uint16_t>(first), static_cast<std::uint16_t>(last));
+}
