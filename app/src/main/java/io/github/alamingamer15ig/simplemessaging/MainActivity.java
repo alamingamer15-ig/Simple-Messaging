@@ -192,9 +192,14 @@ public class MainActivity extends Activity {
     }
 
     private void sendLocalMessage() {
-        String s=messageInput.getText().toString().trim(); if(s.isEmpty()) return;
-        messageLog.append("\nYou: "+s); messageInput.setText("");
-        toast("Chat transport will be added after WebRTC integration.");
+        String message = messageInput.getText().toString().trim();
+        if (message.isEmpty()) return;
+        messageInput.setText("");
+        if (mediaRoom == null) {
+            toast("WebRTC is not ready yet.");
+            return;
+        }
+        mediaRoom.sendChat(message);
     }
 
     private void leaveRoom() {
