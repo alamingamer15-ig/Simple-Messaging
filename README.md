@@ -13,26 +13,31 @@ Native Android IP-to-IP messaging and voice-chat application.
 - Eight-participant limit including the host
 - Duplicate participant-name rejection (case-insensitive)
 - Live participant list and host-disconnect room closure
-- TCP signaling message relay hooks reserved for WebRTC SDP/ICE payloads
+- WebRTC audio tracks on host-client peer connections
+- WebRTC DataChannel text transport relayed through the host
+- SDP offer/answer and trickled ICE candidate exchange over the existing TCP signaling channel
+- In-app microphone mute controls the local WebRTC audio track
 
 ## Current limitations
 TCP room creation, joining, host approval, participant updates, and disconnect handling are implemented. This is **not yet the complete messaging app**:
-- WebRTC is not integrated; there is no SDP/ICE negotiation UI or peer-connection lifecycle yet
-- The TCP signal relay API is present, but no WebRTC code currently calls it
-- Chat messages are still local previews; they are not broadcast to other participants
-- Microphone capture, remote audio, and actual mute-track control are not connected
+- Voice and chat have a first-pass WebRTC implementation, but have not yet been tested between physical devices
+- Current topology is host-star: each client has a peer connection to the host. The host can hear each client and each client can hear the host, but client-to-client audio mixing/forwarding is not implemented
+- The host relays chat DataChannel messages between connected participants
+- No STUN or TURN servers are configured. ICE host candidates generally work on the same reachable LAN; internet/NAT traversal is not guaranteed, even when the TCP signaling port is reachable
+- The floating microphone overlay and foreground call service are still not connected to the WebRTC track; mute currently works from the in-app button
+- Reconnection after network loss is not implemented
 - The floating microphone overlay remains scaffolding and is not started by room creation
 - Reconnection after network loss is not implemented
 
 ## TCP signaling protocol
 The host listens on the port entered in Create. Clients connect directly to the host IP and port entered in Join. No central server, STUN, or TURN service is used by this TCP layer; the host must be reachable over the network and the user is responsible for their firewall/router configuration.
 
-The transport uses one UTF-8 JSON object per line:
+The TCP signaling transport is currently plain TCP (not TLS) and uses one UTF-8 JSON object per line:
 - `join_request`: client sends its requested display name
 - `join_result`: host approves or declines the request
 - `error`: host reports a full room, duplicate name, or invalid request
 - `room_state`: host broadcasts the current participant names
-- `signal`: opaque JSON payload relayed through the host for later SDP/ICE signaling
+- `signal`: WebRTC SDP and ICE JSON payloads relayed by the host
 - `leave`: client leaves the room
 - `ping` / `pong`: reserved keepalive packet types
 
