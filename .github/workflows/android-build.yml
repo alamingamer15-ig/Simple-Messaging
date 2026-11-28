@@ -11,14 +11,14 @@ permissions:
 
 jobs:
   build:
-    name: Build arm64-v8a debug APK
+    name: Native tests and Android arm64 build
     runs-on: ubuntu-latest
 
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Run standalone C++ unit tests\n        run: |\n          cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Debug\n          cmake --build native/build --parallel 2\n          ctest --test-dir native/build --output-on-failure\n\n      - name: Run standalone C++ unit tests
+      - name: Run standalone C++ unit tests
         run: |
           cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Debug
           cmake --build native/build --parallel 2
