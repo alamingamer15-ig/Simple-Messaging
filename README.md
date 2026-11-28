@@ -19,7 +19,9 @@ Native Android IP-to-IP messaging and voice-chat application.
 - JNI-only adapter under `app/src/main/cpp/jni_bridge.cpp`; CMake compiles the root `native/` sources into the Android shared library
 - WebRTC DataChannel text transport relayed through the host
 - SDP offer/answer and trickled ICE candidate exchange over the existing TCP signaling channel
-- In-app microphone mute controls the local WebRTC audio track
+- Shared microphone mute state synchronizes the in-app button, floating overlay, notification action, and local WebRTC audio track
+- Foreground call service starts with an active room; optional overlay permission enables the draggable floating mute button
+- Notification and floating overlay controls can mute/unmute or end the active room
 
 ## Current limitations
 TCP room creation, joining, host approval, participant updates, and disconnect handling are implemented. This is **not yet the complete messaging app**:
@@ -28,9 +30,7 @@ TCP room creation, joining, host approval, participant updates, and disconnect h
 - Current topology is host-star: each client has a peer connection to the host. The host can hear each client and each client can hear the host, but client-to-client audio mixing/forwarding is not implemented
 - The host relays chat DataChannel messages between connected participants
 - No STUN or TURN servers are configured. ICE host candidates generally work on the same reachable LAN; internet/NAT traversal is not guaranteed, even when the TCP signaling port is reachable
-- The floating microphone overlay and foreground call service are still not connected to the WebRTC track; mute currently works from the in-app button
-- Reconnection after network loss is not implemented
-- The floating microphone overlay remains scaffolding and is not started by room creation
+- The foreground service and overlay share mute state with the activity while the app process remains alive; this still needs physical-device testing across backgrounding and process recreation
 - Reconnection after network loss is not implemented
 
 ## TCP signaling protocol
@@ -56,7 +56,7 @@ Open in Android Studio with Android SDK 35, Android NDK, CMake 3.22.1, and JDK 1
 - Host departure closes the room
 - Manually entered host IP and port
 - WebRTC DataChannels for text and WebRTC audio for voice (integration pending)
-- Microphone open by default, with local mute/unmute (media integration pending)
+- Microphone open by default, with synchronized local mute/unmute
 - No chat controls in floating overlay
 - Draggable overlay constrained to the display
 - Chat remains inside the main app
