@@ -20,6 +20,7 @@ public class MainActivity extends Activity {
     private EditText joinName, joinIp, joinPort, createName, createPort, messageInput;
     private Switch joinAge, createAge;
     private TextView messageLog, roomStatus, participantList;
+    private android.widget.ScrollView messageScroll;
     private TcpSignaling.Server server;
     private TcpSignaling.Client client;
     private WebRtcRoom mediaRoom;
@@ -77,7 +78,7 @@ public class MainActivity extends Activity {
         joinName=findViewById(R.id.join_name); joinIp=findViewById(R.id.join_ip); joinPort=findViewById(R.id.join_port);
         createName=findViewById(R.id.create_name); createPort=findViewById(R.id.create_port);
         joinAge=findViewById(R.id.join_age); createAge=findViewById(R.id.create_age);
-        messageLog=findViewById(R.id.message_log); messageInput=findViewById(R.id.message_input);
+        messageLog=findViewById(R.id.message_log); messageScroll=findViewById(R.id.message_scroll); messageInput=findViewById(R.id.message_input);
         roomStatus=findViewById(R.id.room_status); participantList=findViewById(R.id.participant_list);
         joinAge.setOnCheckedChangeListener((b,c)->findViewById(R.id.join_submit).setEnabled(c));
         createAge.setOnCheckedChangeListener((b,c)->findViewById(R.id.create_submit).setEnabled(c));
@@ -123,7 +124,7 @@ public class MainActivity extends Activity {
                         (peerId, packet) -> { if (client != null) client.sendSignal(packet); },
                         new WebRtcRoom.Listener() {
                             @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
-                            @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
+                            @Override public void onChat(String from, String message) { runOnUiThread(() -> appendChatMessage(("You".equals(from) ? "You" : from) + ": " + message)); }
                             @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
                         });
                     mediaRoom.setMuted(muted);
@@ -335,6 +336,11 @@ public class MainActivity extends Activity {
         } else {
             toast("That audio route is not available.");
         }
+    }
+
+    private void appendChatMessage(String message) {
+        messageLog.append("\\n" + message);
+        messageScroll.post(() -> messageScroll.fullScroll(View.FOCUS_DOWN));
     }
 
     private void sendLocalMessage() {
