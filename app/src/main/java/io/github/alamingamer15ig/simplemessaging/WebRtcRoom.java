@@ -282,7 +282,7 @@ public final class WebRtcRoom {
                             try {
                                 JSONObject packet = signal("answer");
                                 packet.put("sdp", description.description);
-                                emit(packet);
+                                emit(id, packet);
                             } catch (JSONException error) { listener.onError(error.getMessage()); }
                         }
                         @Override public void onSetFailure(String error) { listener.onError(error); }
