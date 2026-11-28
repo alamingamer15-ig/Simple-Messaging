@@ -152,6 +152,7 @@ public final class TcpSignaling {
                 }
                 peer.requestedName = name;
                 pending.put(id, peer);
+                AppLogger.info("TCP", "Join request received; awaiting host approval");
                 JoinRequest joinRequest = new JoinRequest(id, name);
                 post(main, () -> listener.onJoinRequest(joinRequest));
                 while (running && !peer.finished) {
@@ -196,6 +197,7 @@ public final class TcpSignaling {
         }
 
         public void approve(String requestId) {
+            AppLogger.info("TCP", "Processing host approval");
             Peer peer = pending.remove(requestId);
             if (peer == null || !running) return;
             peer.name = peer.requestedName;
@@ -334,6 +336,7 @@ public final class TcpSignaling {
                 post(main, () -> listener.onStatus("Connecting to " + host + ":" + port + "..."));
                 socket = new Socket();
                 socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+                AppLogger.info("TCP", "Connected to host signaling endpoint");
                 socket.setTcpNoDelay(true);
                 writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
                 BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
@@ -369,6 +372,7 @@ public final class TcpSignaling {
                 }
                 if (!closed) post(main, () -> listener.onClosed("The host disconnected."));
             } catch (IOException | JSONException error) {
+                AppLogger.error("TCP", "Client signaling connection failed", error);
                 if (!closed) post(main, () -> listener.onClosed(error.getMessage() == null ? "Connection failed." : error.getMessage()));
             } finally {
                 closeQuietly(socket);
