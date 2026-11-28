@@ -1,6 +1,7 @@
 #include <jni.h>
 
 #include "rtc_session.hpp"
+#include "upnp_igd.hpp"
 
 #include <string>
 
@@ -78,4 +79,19 @@ Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeCloseSession(
         JNIEnv*, jobject, jlong handle) {
     simple_messaging::rtc::close_session(
             static_cast<simple_messaging::rtc::SessionHandle>(handle));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpMapTcp(
+        JNIEnv*, jobject, jint port) {
+    if (port < 1 || port > 65535) return JNI_FALSE;
+    return simple_messaging::upnp::map_tcp_port(static_cast<std::uint16_t>(port))
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpUnmapTcp(
+        JNIEnv*, jobject, jint port) {
+    if (port >= 1 && port <= 65535)
+        simple_messaging::upnp::unmap_tcp_port(static_cast<std::uint16_t>(port));
 }
