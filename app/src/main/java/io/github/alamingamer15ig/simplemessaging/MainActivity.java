@@ -23,16 +23,18 @@ public class MainActivity extends Activity {
     private TcpSignaling.Server server;
     private TcpSignaling.Client client;
     private WebRtcRoom mediaRoom;
-    private boolean muted = false;\n    private AudioManagerController audioController;\n    private boolean speakerEnabled = false;
+    private AudioManagerController audioController;
+    private boolean muted = false;
+    private boolean speakerEnabled = false;
     private boolean leavingRoom = false;
 
     private native boolean nativeValidateEndpoint(String ip, int port);
-    private native void nativeSetMuted(boolean value);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setContentView(R.layout.activity_main);
         bindViews();
+        audioController = new AudioManagerController(this);
         show(menuScreen);
         findViewById(R.id.open_join).setOnClickListener(v -> show(joinScreen));
         findViewById(R.id.open_create).setOnClickListener(v -> show(createScreen));
@@ -41,7 +43,8 @@ public class MainActivity extends Activity {
         findViewById(R.id.join_submit).setOnClickListener(v -> joinRoom());
         findViewById(R.id.create_submit).setOnClickListener(v -> createRoom());
         findViewById(R.id.leave_room).setOnClickListener(v -> leaveRoom());
-        findViewById(R.id.mute_button).setOnClickListener(v -> toggleMute());\n        findViewById(R.id.speaker_button).setOnClickListener(v -> toggleSpeaker());
+        findViewById(R.id.mute_button).setOnClickListener(v -> toggleMute());
+        findViewById(R.id.speaker_button).setOnClickListener(v -> toggleSpeaker());
         findViewById(R.id.send_button).setOnClickListener(v -> sendLocalMessage());
     }
 
@@ -73,7 +76,7 @@ public class MainActivity extends Activity {
         String name=joinName.getText().toString().trim(), ip=joinIp.getText().toString().trim();
         int p=port(joinPort);
         if(!joinAge.isChecked()) return;
-        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 701);
             toast("Allow microphone access, then press Join again.");
             return;
@@ -84,32 +87,39 @@ public class MainActivity extends Activity {
         }
         findViewById(R.id.join_submit).setEnabled(false);
         client = TcpSignaling.Client.connect(ip,p,name,new TcpSignaling.Listener() {
-            @Override public void onStatus(String message) { roomStatus.setText(message); }
+            @Override public void onStatus(String message) { runOnUiThread(() -> roomStatus.setText(message)); }
             @Override public void onJoined(String clientId, String hostName) {
-                show(roomScreen);
-                roomStatus.setText("Connected to " + hostName + ". Waiting for room details...");
-                messageLog.setText("Connected. Starting encrypted WebRTC media...");
-                mediaRoom = WebRtcRoom.createClient(MainActivity.this,
-                    (peerId, packet) -> { if (client != null) client.sendSignal(packet); },
-                    new WebRtcRoom.Listener() {
-                        @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
-                        @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
-                        @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
-                    });
-                mediaRoom.setMuted(muted);\n                mediaRoom.connectToHost();
+                runOnUiThread(() -> {
+                    audioController.start();
+                    show(roomScreen);
+                    roomStatus.setText("Connected to " + hostName + ". Starting WebRTC...");
+                    messageLog.setText("Connected. Starting encrypted WebRTC media...");
+                    mediaRoom = WebRtcRoom.createClient(MainActivity.this,
+                        (peerId, packet) -> { if (client != null) client.sendSignal(packet); },
+                        new WebRtcRoom.Listener() {
+                            @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
+                            @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
+                            @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
+                        });
+                    mediaRoom.setMuted(muted);
+                    mediaRoom.connectToHost();
+                });
             }
-            @Override public void onRoomState(List<String> names) { updateParticipants(names); }
+            @Override public void onRoomState(List<String> names) { runOnUiThread(() -> updateParticipants(names)); }
             @Override public void onSignal(String fromClientId, org.json.JSONObject payload) {
-                if (mediaRoom != null) mediaRoom.handleSignal(fromClientId, payload);
+                WebRtcRoom room = mediaRoom;
+                if (room != null) room.handleSignal(fromClientId, payload);
             }
             @Override public void onClosed(String reason) {
-                if (!leavingRoom) {
-                    client = null;
-                    closeMediaRoom();
-                    show(menuScreen);
-                    toast(reason);
-                }
-                findViewById(R.id.join_submit).setEnabled(joinAge.isChecked());
+                runOnUiThread(() -> {
+                    if (!leavingRoom) {
+                        client = null;
+                        closeMediaRoom();
+                        show(menuScreen);
+                        toast(reason);
+                    }
+                    findViewById(R.id.join_submit).setEnabled(joinAge.isChecked());
+                });
             }
         });
         roomStatus.setText("Connecting...");
@@ -120,7 +130,7 @@ public class MainActivity extends Activity {
         String name=createName.getText().toString().trim();
         int p=port(createPort);
         if(!createAge.isChecked()) return;
-        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 702);
             toast("Allow microphone access, then press Create again.");
             return;
@@ -131,34 +141,45 @@ public class MainActivity extends Activity {
         }
         try {
             server = TcpSignaling.Server.start(p,name,new TcpSignaling.Listener() {
-                @Override public void onStatus(String message) { roomStatus.setText(message); }
-                @Override public void onJoinRequest(TcpSignaling.JoinRequest request) { askHostApproval(request); }
-                @Override public void onRoomState(List<String> names) { updateParticipants(names); }
+                @Override public void onStatus(String message) { runOnUiThread(() -> roomStatus.setText(message)); }
+                @Override public void onJoinRequest(TcpSignaling.JoinRequest request) { runOnUiThread(() -> askHostApproval(request)); }
+                @Override public void onRoomState(List<String> names) { runOnUiThread(() -> updateParticipants(names)); }
                 @Override public void onSignal(String fromClientId, org.json.JSONObject payload) {
-                    if (mediaRoom != null) mediaRoom.handleSignal(fromClientId, payload);
+                    WebRtcRoom room = mediaRoom;
+                    if (room != null) room.handleSignal(fromClientId, payload);
                 }
                 @Override public void onClosed(String reason) {
-                    if (!leavingRoom) {
-                        server = null;
-                        closeMediaRoom();
-                        show(menuScreen);
-                        toast(reason);
-                    }
+                    runOnUiThread(() -> {
+                        if (!leavingRoom) {
+                            server = null;
+                            closeMediaRoom();
+                            show(menuScreen);
+                            toast(reason);
+                        }
+                    });
                 }
             });
-            audioController.start();\n            mediaRoom = WebRtcRoom.createHost(this,
+            audioController.start();
+            mediaRoom = WebRtcRoom.createHost(this,
                 (peerId, packet) -> { if (server != null) server.sendSignal(peerId, packet); },
                 new WebRtcRoom.Listener() {
                     @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
-                    @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
+                    @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
                     @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
                 });
+            mediaRoom.setMuted(muted);
             show(roomScreen);
             roomStatus.setText("Room hosted. Waiting for participants...");
             messageLog.setText("Room created. Incoming participants require your approval.");
             updateParticipants(java.util.Collections.singletonList(name));
         } catch (IOException error) {
+            closeMediaRoom();
+            if (server != null) { server.close(); server = null; }
             toast("Could not host on that port: " + error.getMessage());
+        } catch (RuntimeException error) {
+            closeMediaRoom();
+            if (server != null) { server.close(); server = null; }
+            toast("Could not initialize voice: " + error.getMessage());
         }
     }
 
@@ -166,15 +187,9 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this)
             .setTitle("Join request")
             .setMessage(request.name + " wants to join your room.")
-            .setPositiveButton("Approve", (dialog, which) -> {
-                if (server != null) server.approve(request.id);
-            })
-            .setNegativeButton("Reject", (dialog, which) -> {
-                if (server != null) server.reject(request.id,"The host declined your request.");
-            })
-            .setOnCancelListener(dialog -> {
-                if (server != null) server.reject(request.id,"The host did not approve the request.");
-            })
+            .setPositiveButton("Approve", (dialog, which) -> { if (server != null) server.approve(request.id); })
+            .setNegativeButton("Reject", (dialog, which) -> { if (server != null) server.reject(request.id,"The host declined your request."); })
+            .setOnCancelListener(dialog -> { if (server != null) server.reject(request.id,"The host did not approve the request."); })
             .show();
     }
 
@@ -186,19 +201,26 @@ public class MainActivity extends Activity {
     }
 
     private void toggleMute() {
-        muted=!muted; nativeSetMuted(muted);
+        muted = !muted;
         if (mediaRoom != null) mediaRoom.setMuted(muted);
-        ((Button)findViewById(R.id.mute_button)).setText(muted?"Unmute microphone":"Mute microphone");
+        ((Button)findViewById(R.id.mute_button)).setText(muted ? "Unmute microphone" : "Mute microphone");
     }
 
-    private void toggleSpeaker() {\n        speakerEnabled = !speakerEnabled;\n        if (audioController != null && audioController.setSpeakerEnabled(speakerEnabled)) {\n            ((Button)findViewById(R.id.speaker_button)).setText(speakerEnabled ? "Use earpiece / headset" : "Use speaker");\n        } else {\n            speakerEnabled = false;\n            toast("That audio route is not available.");\n        }\n    }\n\n    private void sendLocalMessage() {
+    private void toggleSpeaker() {
+        boolean requested = !speakerEnabled;
+        if (audioController != null && audioController.setSpeakerEnabled(requested)) {
+            speakerEnabled = requested;
+            ((Button)findViewById(R.id.speaker_button)).setText(speakerEnabled ? "Use earpiece / headset" : "Use speaker");
+        } else {
+            toast("That audio route is not available.");
+        }
+    }
+
+    private void sendLocalMessage() {
         String message = messageInput.getText().toString().trim();
         if (message.isEmpty()) return;
         messageInput.setText("");
-        if (mediaRoom == null) {
-            toast("WebRTC is not ready yet.");
-            return;
-        }
+        if (mediaRoom == null) { toast("WebRTC is not ready yet."); return; }
         mediaRoom.sendChat(message);
     }
 
@@ -207,7 +229,10 @@ public class MainActivity extends Activity {
         closeMediaRoom();
         if (client != null) { client.close(); client = null; }
         if (server != null) { server.close(); server = null; }
-        muted=true;\n        speakerEnabled=false;\n        ((Button)findViewById(R.id.mute_button)).setText("Unmute microphone");\n        ((Button)findViewById(R.id.speaker_button)).setText("Use speaker");
+        muted = true;
+        speakerEnabled = false;
+        ((Button)findViewById(R.id.mute_button)).setText("Unmute microphone");
+        ((Button)findViewById(R.id.speaker_button)).setText("Use speaker");
         stopService(new android.content.Intent(this,CallOverlayService.class));
         leavingRoom = false;
         joinAge.setChecked(false);
@@ -217,6 +242,8 @@ public class MainActivity extends Activity {
 
     private void closeMediaRoom() {
         if (mediaRoom != null) { mediaRoom.close(); mediaRoom = null; }
+        if (audioController != null) audioController.restore();
+        speakerEnabled = false;
     }
 
     @Override protected void onDestroy() {
