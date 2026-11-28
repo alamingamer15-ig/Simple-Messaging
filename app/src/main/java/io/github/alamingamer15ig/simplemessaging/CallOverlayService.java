@@ -17,7 +17,7 @@ public class CallOverlayService extends Service {
     private int downX,downY,originX,originY; private boolean moved;
     @Override public void onCreate() {
         super.onCreate(); audio=(AudioManager)getSystemService(AUDIO_SERVICE); wm=(WindowManager)getSystemService(WINDOW_SERVICE);
-        audio.setMode(AudioManager.MODE_IN_COMMUNICATION); createChannel(); startForeground(41,notification());
+        createChannel(); startForeground(41,notification());
         if(Settings.canDrawOverlays(this)) addBubble();
     }
     @Override public int onStartCommand(Intent i,int flags,int id) {
