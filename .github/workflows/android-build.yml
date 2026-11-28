@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build:
-    name: Native tests and Android arm64 build
+    name: Native tests and Android ARM builds
     runs-on: ubuntu-latest
 
     steps:
@@ -51,7 +51,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: simple-messaging-debug-arm64
+          name: simple-messaging-debug-arm
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
