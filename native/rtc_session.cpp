@@ -19,20 +19,38 @@ std::mutex sessions_mutex;
 std::unordered_map<SessionHandle, Session> sessions;
 std::atomic<SessionHandle> next_handle{1};
 
+bool has_nonempty_string_field(const std::string& json, const char* field) {
+    const std::string key = std::string("\"") + field + "\"";
+    std::size_t pos = json.find(key);
+    if (pos == std::string::npos) return false;
+    pos += key.size();
+
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' ||
+           json[pos] == '\r' || json[pos] == '\n')) ++pos;
+    if (pos >= json.size() || json[pos++] != ':') return false;
+
+    while (pos < json.size() && (json[pos] == ' ' || json[pos] == '\t' ||
+           json[pos] == '\r' || json[pos] == '\n')) ++pos;
+    if (pos >= json.size() || json[pos++] != '"') return false;
+
+    const std::size_t value_start = pos;
+    while (pos < json.size()) {
+        if (json[pos] == '\\') {
+            if (pos + 1 >= json.size()) return false;
+            pos += 2;
+            continue;
+        }
+        if (json[pos] == '"') return pos > value_start;
+        ++pos;
+    }
+    return false;
+}
+
 bool valid_signal(const std::string& type, const std::string& payload) {
-    if (payload.empty()) return false;
-    if (type == "offer" || type == "answer") {
-        const auto key = payload.find("\"sdp\"");
-        const auto value = key == std::string::npos ? key : payload.find(':', key);
-        return value != std::string::npos &&
-               payload.find_first_not_of(" \t\r\n\"", value + 1) != std::string::npos;
-    }
-    if (type == "ice") {
-        const auto key = payload.find("\"candidate\"");
-        const auto value = key == std::string::npos ? key : payload.find(':', key);
-        return value != std::string::npos &&
-               payload.find_first_not_of(" \t\r\n\"", value + 1) != std::string::npos;
-    }
+    if (type == "offer" || type == "answer")
+        return has_nonempty_string_field(payload, "sdp");
+    if (type == "ice")
+        return has_nonempty_string_field(payload, "candidate");
     return false;
 }
 
