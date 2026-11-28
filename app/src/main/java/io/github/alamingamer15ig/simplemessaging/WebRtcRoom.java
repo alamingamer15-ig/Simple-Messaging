@@ -24,6 +24,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Audio + text WebRTC room transport. The host is the hub: clients connect
@@ -57,6 +60,13 @@ public final class WebRtcRoom {
     private volatile boolean closed;
     private PeerLink clientLink;
     private final long nativeSession;
+    // Serialize PeerConnection operations away from Android's UI thread.
+    // libwebrtc also owns its internal network, worker and signaling threads.
+    private final ExecutorService rtcExecutor = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "simple-messaging-rtc");
+        thread.setPriority(Thread.NORM_PRIORITY);
+        return thread;
+    });
 
     private WebRtcRoom(Context context, boolean host, Signaler signaler, Listener listener) {
         this.context = context.getApplicationContext();
@@ -96,7 +106,11 @@ public final class WebRtcRoom {
     private native void nativeCloseSession(long session);
 
     /** Client starts one offer after the TCP host has approved its join. */
-    public synchronized void connectToHost() {
+    public void connectToHost() {
+        executeRtc(this::connectToHostInternal);
+    }
+
+    private void connectToHostInternal() {
         if (host || closed || clientLink != null) return;
         if (!nativeRegisterPeer(nativeSession, "host")) {
             listener.onError("Native RTC rejected host peer.");
@@ -113,9 +127,14 @@ public final class WebRtcRoom {
         }
     }
 
-    /** Feed a signal payload received from TcpSignaling. */
-    public synchronized void handleSignal(String fromId, JSONObject payload) {
-        if (closed || payload == null || fromId == null || fromId.isEmpty()) return;
+    /** Queue signaling packets so peer creation and SDP/ICE changes are serialized. */
+    public void handleSignal(String fromId, JSONObject payload) {
+        if (fromId == null || fromId.isEmpty() || payload == null) return;
+        executeRtc(() -> handleSignalInternal(fromId, payload));
+    }
+
+    private void handleSignalInternal(String fromId, JSONObject payload) {
+        if (closed) return;
         String type = payload.optString("type");
         if (!nativeAcceptSignal(nativeSession, fromId, type, payload.toString())) {
             listener.onError("Native RTC rejected an invalid or unexpected signal.");
@@ -126,14 +145,8 @@ public final class WebRtcRoom {
             if (host && ("offer".equals(type) || "ice".equals(type))) {
                 link = links.get(fromId);
                 if (link == null) {
-                    PeerLink created = new PeerLink(fromId, false);
-                    PeerLink existing = links.putIfAbsent(fromId, created);
-                    if (existing != null) {
-                        created.close();
-                        link = existing;
-                    } else {
-                        link = created;
-                    }
+                    link = new PeerLink(fromId, false);
+                    links.put(fromId, link);
                 }
                 if ("offer".equals(type)) link.setRemoteDescription(payload);
                 else link.addIce(payload);
@@ -158,8 +171,13 @@ public final class WebRtcRoom {
     }
 
     public void sendChat(String message) {
-        if (closed || message == null || message.trim().isEmpty()) return;
+        if (message == null || message.trim().isEmpty()) return;
         String clean = message.trim();
+        executeRtc(() -> sendChatInternal(clean));
+    }
+
+    private void sendChatInternal(String clean) {
+        if (closed) return;
         if (host) {
             for (PeerLink link : links.values()) {
                 if (link.dataChannel != null) link.sendData(clean);
@@ -174,11 +192,32 @@ public final class WebRtcRoom {
     }
 
     private void relayChat(String fromId, String message) {
-        if (!host || closed) return;
-        for (Map.Entry<String, PeerLink> entry : links.entrySet()) {
-            if (nativeShouldRelay(nativeSession, fromId, entry.getKey())) entry.getValue().sendData(message);
+        executeRtc(() -> {
+            if (!host || closed) return;
+            for (Map.Entry<String, PeerLink> entry : links.entrySet()) {
+                if (nativeShouldRelay(nativeSession, fromId, entry.getKey())) {
+                    entry.getValue().sendData(message);
+                }
+            }
+            listener.onChat(fromId, message);
+        });
+    }
+
+    private void executeRtc(Runnable operation) {
+        if (closed) return;
+        try {
+            rtcExecutor.execute(() -> {
+                if (!closed) {
+                    try {
+                        operation.run();
+                    } catch (RuntimeException error) {
+                        listener.onError("RTC worker error: " + error.getMessage());
+                    }
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Room is already shutting down.
         }
-        listener.onChat(fromId, message);
     }
 
     private JSONObject signal(String type) throws JSONException {
@@ -384,25 +423,35 @@ public final class WebRtcRoom {
     }
 
     public void setMuted(boolean muted) {
-        if (closed) return;
-        nativeSetRtcMuted(nativeSession, muted);
-        for (PeerLink link : links.values()) {
-            if (!link.linkClosed) {
-                try { link.localAudioTrack.setEnabled(!muted); }
-                catch (RuntimeException error) {
-                    listener.onError("Could not update microphone state for " + link.id + ": " + error.getMessage());
+        executeRtc(() -> {
+            nativeSetRtcMuted(nativeSession, muted);
+            for (PeerLink link : links.values()) {
+                if (!link.linkClosed) {
+                    try { link.localAudioTrack.setEnabled(!muted); }
+                    catch (RuntimeException error) {
+                        listener.onError("Could not update microphone state for " + link.id + ": " + error.getMessage());
+                    }
                 }
             }
-        }
+        });
     }
 
     public void close() {
         if (closed) return;
         closed = true;
-        for (PeerLink link : links.values()) link.close();
-        links.clear();
-        audioSource.dispose();
-        factory.dispose();
-        nativeCloseSession(nativeSession);
+        try {
+            rtcExecutor.execute(() -> {
+                for (PeerLink link : links.values()) {
+                    try { link.close(); } catch (RuntimeException ignored) {}
+                }
+                links.clear();
+                try { audioSource.dispose(); } catch (RuntimeException ignored) {}
+                try { factory.dispose(); } catch (RuntimeException ignored) {}
+                nativeCloseSession(nativeSession);
+                rtcExecutor.shutdown();
+            });
+        } catch (RejectedExecutionException ignored) {
+            rtcExecutor.shutdown();
+        }
     }
 }
