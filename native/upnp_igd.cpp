@@ -166,29 +166,67 @@ bool soap(const Url& control, const std::string& service, const std::string& act
 
 } // namespace
 
+namespace {
+bool add_mapping(const Url& control, const std::string& service,
+                 const std::string& local, std::uint16_t port,
+                 const char* protocol, const char* description) {
+    const std::string p = std::to_string(port);
+    const std::string args =
+        "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort>"
+        "<NewProtocol>" + protocol + "</NewProtocol><NewInternalPort>" + p + "</NewInternalPort>"
+        "<NewInternalClient>" + local + "</NewInternalClient><NewEnabled>1</NewEnabled>"
+        "<NewPortMappingDescription>" + description + "</NewPortMappingDescription>"
+        "<NewLeaseDuration>0</NewLeaseDuration>";
+    return soap(control, service, "AddPortMapping", args);
+}
+void delete_mapping(const Url& control, const std::string& service,
+                    std::uint16_t port, const char* protocol) {
+    const std::string p = std::to_string(port);
+    soap(control, service, "DeletePortMapping",
+         "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p +
+         "</NewExternalPort><NewProtocol>" + protocol + "</NewProtocol>");
+}
+} // namespace
+
 bool map_tcp_port(std::uint16_t port) {
     if (port == 0) return false;
     Url control; std::string service;
     if (!discover(control, service)) return false;
     const std::string local = local_ipv4();
-    if (local.empty()) return false;
-    const std::string p = std::to_string(port);
-    const std::string args =
-        "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort>"
-        "<NewProtocol>TCP</NewProtocol><NewInternalPort>" + p + "</NewInternalPort>"
-        "<NewInternalClient>" + local + "</NewInternalClient><NewEnabled>1</NewEnabled>"
-        "<NewPortMappingDescription>Simple Messaging signaling</NewPortMappingDescription>"
-        "<NewLeaseDuration>0</NewLeaseDuration>";
-    return soap(control, service, "AddPortMapping", args);
+    return !local.empty() && add_mapping(control, service, local, port, "TCP",
+                                         "Simple Messaging signaling");
 }
 
 void unmap_tcp_port(std::uint16_t port) {
     if (port == 0) return;
     Url control; std::string service;
+    if (discover(control, service)) delete_mapping(control, service, port, "TCP");
+}
+
+bool map_udp_range(std::uint16_t first, std::uint16_t last) {
+    if (first == 0 || last < first || static_cast<unsigned>(last) - first > 64) return false;
+    Url control; std::string service;
+    if (!discover(control, service)) return false;
+    const std::string local = local_ipv4();
+    if (local.empty()) return false;
+    std::uint16_t current = first;
+    for (; current <= last; ++current) {
+        if (!add_mapping(control, service, local, current, "UDP",
+                         "Simple Messaging WebRTC media")) {
+            for (std::uint16_t rollback = first; rollback < current; ++rollback)
+                delete_mapping(control, service, rollback, "UDP");
+            return false;
+        }
+    }
+    return true;
+}
+
+void unmap_udp_range(std::uint16_t first, std::uint16_t last) {
+    if (first == 0 || last < first || static_cast<unsigned>(last) - first > 64) return;
+    Url control; std::string service;
     if (!discover(control, service)) return;
-    const std::string p = std::to_string(port);
-    soap(control, service, "DeletePortMapping",
-         "<NewRemoteHost></NewRemoteHost><NewExternalPort>" + p + "</NewExternalPort><NewProtocol>TCP</NewProtocol>");
+    for (std::uint16_t port = first; port <= last; ++port)
+        delete_mapping(control, service, port, "UDP");
 }
 
 } // namespace simple_messaging::upnp
