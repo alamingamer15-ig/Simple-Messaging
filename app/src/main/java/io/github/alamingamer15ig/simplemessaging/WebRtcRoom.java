@@ -254,7 +254,11 @@ public final class WebRtcRoom {
                     listener.onState("WebRTC " + id + ": " + state.name());
                     if (state == PeerConnection.IceConnectionState.FAILED ||
                             state == PeerConnection.IceConnectionState.CLOSED) {
-                        if (host && links.remove(id) != null) nativeRemovePeer(nativeSession, id);
+                        executeRtc(() -> {
+                            if (host && links.remove(id) != null) {
+                                nativeRemovePeer(nativeSession, id);
+                            }
+                        });
                     }
                 }
                 @Override public void onIceConnectionReceivingChange(boolean receiving) {}
