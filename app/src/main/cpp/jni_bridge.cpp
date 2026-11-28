@@ -1,7 +1,8 @@
 #include <jni.h>
 
 #include "rtc_session.hpp"
-#include "upnp_igd.hpp"\n#include "logger.hpp"
+#include "upnp_igd.hpp"
+#include "logger.hpp"
 
 #include <string>
 
@@ -17,6 +18,13 @@ std::string from_java(JNIEnv* env, jstring value) {
 }
 
 } // namespace
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeSetLogPath(
+        JNIEnv* env, jobject, jstring path) {
+    simple_messaging::logging::set_file_path(from_java(env, path));
+    simple_messaging::logging::write("INFO", "NATIVE", "Native logger initialized");
+}
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeValidateEndpoint(
@@ -85,8 +93,9 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpMapTcp(
         JNIEnv*, jobject, jint port) {
     if (port < 1 || port > 65535) return JNI_FALSE;
-    return simple_messaging::upnp::map_tcp_port(static_cast<std::uint16_t>(port))
-            ? JNI_TRUE : JNI_FALSE;
+    const bool ok = simple_messaging::upnp::map_tcp_port(static_cast<std::uint16_t>(port));
+    simple_messaging::logging::write(ok ? "INFO" : "WARN", "UPNP", ok ? "TCP port mapping succeeded" : "TCP port mapping failed");
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -100,9 +109,10 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeUpnpMapUdpRange(
         JNIEnv*, jobject, jint first, jint last) {
     if (first < 1 || first > 65535 || last < first || last > 65535) return JNI_FALSE;
-    return simple_messaging::upnp::map_udp_range(
-            static_cast<std::uint16_t>(first), static_cast<std::uint16_t>(last))
-            ? JNI_TRUE : JNI_FALSE;
+    const bool ok = simple_messaging::upnp::map_udp_range(
+            static_cast<std::uint16_t>(first), static_cast<std::uint16_t>(last));
+    simple_messaging::logging::write(ok ? "INFO" : "WARN", "UPNP", ok ? "UDP port range mapping succeeded" : "UDP port range mapping failed");
+    return ok ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT void JNICALL
