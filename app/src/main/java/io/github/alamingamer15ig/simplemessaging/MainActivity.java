@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private boolean muted = false;
     private boolean speakerEnabled = false;
     private boolean leavingRoom = false;
+    private static final int REQUEST_OVERLAY_PERMISSION = 703;
 
     private final CallAudioState.Listener callAudioListener = new CallAudioState.Listener() {
         @Override public void onMutedChanged(boolean value) {
@@ -233,6 +234,30 @@ public class MainActivity extends Activity {
             startForegroundService(intent);
         } else {
             startService(intent);
+        }
+
+        if (!android.provider.Settings.canDrawOverlays(this)) {
+            new AlertDialog.Builder(this)
+                .setTitle("Floating microphone button")
+                .setMessage("Allow Simple Messaging to display the mute button over other apps? The notification mute action will still work if you skip this.")
+                .setPositiveButton("Open settings", (dialog, which) -> {
+                    android.content.Intent settings = new android.content.Intent(
+                        android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                        android.net.Uri.parse("package:" + getPackageName()));
+                    startActivityForResult(settings, REQUEST_OVERLAY_PERMISSION);
+                })
+                .setNegativeButton("Not now", null)
+                .show();
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, android.content.Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQUEST_OVERLAY_PERMISSION &&
+                android.provider.Settings.canDrawOverlays(this) && mediaRoom != null) {
+            android.content.Intent showOverlay = new android.content.Intent(this, CallOverlayService.class)
+                .setAction(CallOverlayService.SHOW_OVERLAY);
+            startService(showOverlay);
         }
     }
 
