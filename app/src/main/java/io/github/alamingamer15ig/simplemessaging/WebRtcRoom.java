@@ -181,6 +181,8 @@ public final class WebRtcRoom {
             PeerConnection.RTCConfiguration config =
                     new PeerConnection.RTCConfiguration(Collections.emptyList());
             config.sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN;
+            config.portAllocatorMinPort = 40000;
+            config.portAllocatorMaxPort = 40031;
             pc = factory.createPeerConnection(config, new PeerConnection.Observer() {
                 @Override public void onSignalingChange(PeerConnection.SignalingState state) {}
                 @Override public void onIceConnectionChange(PeerConnection.IceConnectionState state) {
