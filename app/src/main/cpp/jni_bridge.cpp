@@ -1,7 +1,7 @@
 #include <jni.h>
 
 #include "rtc_session.hpp"
-#include "upnp_igd.hpp"
+#include "upnp_igd.hpp"\n#include "logger.hpp"
 
 #include <string>
 
