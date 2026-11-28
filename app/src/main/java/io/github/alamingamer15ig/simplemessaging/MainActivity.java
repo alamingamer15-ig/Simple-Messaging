@@ -221,7 +221,12 @@ public class MainActivity extends Activity {
 
     private void applyMutedState(boolean value) {
         muted = value;
-        if (mediaRoom != null) mediaRoom.setMuted(value);
+        if (mediaRoom != null) {
+            mediaRoom.setMuted(value);
+            android.content.Intent sync = new android.content.Intent(this, CallOverlayService.class)
+                .setAction(CallOverlayService.SYNC_STATE);
+            startService(sync);
+        }
         View muteButton = findViewById(R.id.mute_button);
         if (muteButton instanceof Button) {
             ((Button) muteButton).setText(value ? "Unmute microphone" : "Mute microphone");
