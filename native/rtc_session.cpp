@@ -86,7 +86,7 @@ bool accept_signal(SessionHandle handle, const std::string& peer_id,
     if (it == sessions.end()) return false;
 
     Session& session = it->second;
-    if (session.host && type == "offer") session.peers.insert(peer_id);
+    if (session.host && (type == "offer" || type == "ice")) session.peers.insert(peer_id);
     return session.peers.find(peer_id) != session.peers.end();
 }
 
