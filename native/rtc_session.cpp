@@ -4,7 +4,6 @@
 #include <mutex>
 #include <unordered_map>
 #include <unordered_set>
-#include <utility>
 
 namespace simple_messaging::rtc {
 namespace {
@@ -21,10 +20,19 @@ std::unordered_map<SessionHandle, Session> sessions;
 std::atomic<SessionHandle> next_handle{1};
 
 bool valid_signal(const std::string& type, const std::string& payload) {
-    if (type == "offer" || type == "answer")
-        return payload.find("\"sdp\"") != std::string::npos;
-    if (type == "ice")
-        return payload.find("\"candidate\"") != std::string::npos;
+    if (payload.empty()) return false;
+    if (type == "offer" || type == "answer") {
+        const auto key = payload.find("\"sdp\"");
+        const auto value = key == std::string::npos ? key : payload.find(':', key);
+        return value != std::string::npos &&
+               payload.find_first_not_of(" \t\r\n\"", value + 1) != std::string::npos;
+    }
+    if (type == "ice") {
+        const auto key = payload.find("\"candidate\"");
+        const auto value = key == std::string::npos ? key : payload.find(':', key);
+        return value != std::string::npos &&
+               payload.find_first_not_of(" \t\r\n\"", value + 1) != std::string::npos;
+    }
     return false;
 }
 
@@ -43,8 +51,7 @@ bool register_peer(SessionHandle handle, const std::string& peer_id) {
     auto it = sessions.find(handle);
     if (it == sessions.end()) return false;
     if (!it->second.host && peer_id != "host") return false;
-    it->second.peers.insert(peer_id);
-    return true;
+    return it->second.peers.insert(peer_id).second;
 }
 
 void remove_peer(SessionHandle handle, const std::string& peer_id) {
@@ -61,11 +68,7 @@ bool accept_signal(SessionHandle handle, const std::string& peer_id,
     if (it == sessions.end()) return false;
 
     Session& session = it->second;
-    // The host learns a client peer from its first offer (or an early ICE
-    // packet); a client is restricted to the single host peer.
-    if (session.host && (type == "offer" || type == "ice"))
-        session.peers.insert(peer_id);
-
+    if (session.host && type == "offer") session.peers.insert(peer_id);
     return session.peers.find(peer_id) != session.peers.end();
 }
 
@@ -83,6 +86,12 @@ void set_muted(SessionHandle handle, bool muted) {
     std::lock_guard<std::mutex> lock(sessions_mutex);
     auto it = sessions.find(handle);
     if (it != sessions.end()) it->second.muted = muted;
+}
+
+bool is_muted(SessionHandle handle) {
+    std::lock_guard<std::mutex> lock(sessions_mutex);
+    auto it = sessions.find(handle);
+    return it == sessions.end() || it->second.muted;
 }
 
 void close_session(SessionHandle handle) {
