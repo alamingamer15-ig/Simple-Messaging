@@ -168,7 +168,7 @@ public final class TcpSignaling {
             }
         }
 
-        private void handlePeerPacket(Peer peer, JSONObject message) throws IOException {
+        private void handlePeerPacket(Peer peer, JSONObject message) throws IOException, JSONException {
             String type = message.optString("type");
             if ("leave".equals(type)) {
                 peer.finished = true;
