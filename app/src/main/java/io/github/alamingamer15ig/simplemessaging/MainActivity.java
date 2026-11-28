@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
     }
 
     private void joinRoom() {
-        AppLogger.info("ROOM", "Join requested");\n        AppLogger.info("ROOM", "Join requested");
+        AppLogger.info("ROOM", "Join requested");
         String name=joinName.getText().toString().trim(), ip=joinIp.getText().toString().trim();
         int p=port(joinPort);
         if(!joinAge.isChecked()) return;
@@ -153,7 +153,7 @@ public class MainActivity extends Activity {
     }
 
     private void createRoom() {
-        AppLogger.info("ROOM", "Host room requested");\n        AppLogger.info("ROOM", "Host room requested");
+        AppLogger.info("ROOM", "Host room requested");
         String name=createName.getText().toString().trim();
         int p=port(createPort);
         if(!createAge.isChecked()) return;
@@ -207,12 +207,12 @@ public class MainActivity extends Activity {
         } catch (IOException error) {
             closeMediaRoom();
             if (server != null) { server.close(); server = null; }
-            AppLogger.error("ROOM", "Room creation failed", error);\n            AppLogger.error("ROOM", "Room creation failed", error);
+            AppLogger.error("ROOM", "Room creation failed", error);
             toast("Could not host on that port: " + error.getMessage());
         } catch (RuntimeException error) {
             closeMediaRoom();
             if (server != null) { server.close(); server = null; }
-            AppLogger.error("RTC", "Voice initialization failed", error);\n            AppLogger.error("RTC", "Voice initialization failed", error);
+            AppLogger.error("RTC", "Voice initialization failed", error);
             toast("Could not initialize voice: " + error.getMessage());
         }
     }
@@ -346,7 +346,7 @@ public class MainActivity extends Activity {
     }
 
     private void leaveRoom() {
-        AppLogger.info("ROOM", "Leaving room");\n        AppLogger.info("ROOM", "Leaving room");
+        AppLogger.info("ROOM", "Leaving room");
         leavingRoom = true;
         closeMediaRoom();
         if (client != null) { client.close(); client = null; }
@@ -362,7 +362,7 @@ public class MainActivity extends Activity {
     }
 
     private void closeMediaRoom() {
-        AppLogger.info("RTC", "Closing media room");\n        AppLogger.info("RTC", "Closing media room");
+        AppLogger.info("RTC", "Closing media room");
         int mappedPort = hostedPort;
         hostedPort = 0;
         if (mappedPort > 0) {
@@ -380,7 +380,7 @@ public class MainActivity extends Activity {
         CallAudioState.removeListener(callAudioListener);
         if (client != null) client.close();
         if (server != null) server.close();
-        AppLogger.info("APP", "Application activity destroyed");\n        AppLogger.info("APP", "Application activity destroyed");
+        AppLogger.info("APP", "Application activity destroyed");
         super.onDestroy();
     }
 
