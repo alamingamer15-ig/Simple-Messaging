@@ -15,6 +15,7 @@ bool accept_signal(SessionHandle handle, const std::string& peer_id,
 bool should_relay(SessionHandle handle, const std::string& from_id,
                   const std::string& to_id);
 void set_muted(SessionHandle handle, bool muted);
+bool is_muted(SessionHandle handle);
 void close_session(SessionHandle handle);
 
 } // namespace simple_messaging::rtc
