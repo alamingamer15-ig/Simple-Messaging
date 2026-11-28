@@ -1,4 +1,5 @@
 #include "rtc_session.hpp"
+#include "logger.hpp"
 
 #include <atomic>
 #include <mutex>
@@ -60,6 +61,7 @@ SessionHandle create_session(bool host) {
     const auto handle = next_handle.fetch_add(1);
     std::lock_guard<std::mutex> lock(sessions_mutex);
     sessions.emplace(handle, Session(host));
+    logging::write("INFO", "RTC", host ? "Native host session created" : "Native client session created");
     return handle;
 }
 
@@ -69,7 +71,9 @@ bool register_peer(SessionHandle handle, const std::string& peer_id) {
     auto it = sessions.find(handle);
     if (it == sessions.end()) return false;
     if (!it->second.host && peer_id != "host") return false;
-    return it->second.peers.insert(peer_id).second;
+    const bool inserted = it->second.peers.insert(peer_id).second;
+    logging::write(inserted ? "INFO" : "WARN", "RTC", inserted ? "Peer registered" : "Duplicate peer registration");
+    return inserted;
 }
 
 void remove_peer(SessionHandle handle, const std::string& peer_id) {
@@ -115,6 +119,7 @@ bool is_muted(SessionHandle handle) {
 void close_session(SessionHandle handle) {
     std::lock_guard<std::mutex> lock(sessions_mutex);
     sessions.erase(handle);
+    logging::write("INFO", "RTC", "Native RTC session closed");
 }
 
 } // namespace simple_messaging::rtc
