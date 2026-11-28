@@ -203,11 +203,30 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean runUpnpWithMulticastLock(int port, boolean add) {
+        android.net.wifi.WifiManager wifi = (android.net.wifi.WifiManager)
+                getApplicationContext().getSystemService(WIFI_SERVICE);
+        android.net.wifi.WifiManager.MulticastLock lock = null;
+        try {
+            if (wifi != null) {
+                lock = wifi.createMulticastLock("SimpleMessaging-UPnP-SSDP");
+                lock.setReferenceCounted(false);
+                lock.acquire();
+            }
+            if (add) return nativeUpnpMapTcp(port);
+            nativeUpnpUnmapTcp(port);
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        } finally {
+            if (lock != null && lock.isHeld()) lock.release();
+        }
+    }
     private void startUpnpMapping(int port) {
         new Thread(() -> {
-            boolean mapped = nativeUpnpMapTcp(port);
+            boolean mapped = runUpnpWithMulticastLock(port, true);
             if (hostedPort != port) {
-                if (mapped) nativeUpnpUnmapTcp(port);
+                if (mapped) runUpnpWithMulticastLock(port, false);
                 return;
             }
             runOnUiThread(() -> {
@@ -323,7 +342,7 @@ public class MainActivity extends Activity {
         int mappedPort = hostedPort;
         hostedPort = 0;
         if (mappedPort > 0) {
-            new Thread(() -> nativeUpnpUnmapTcp(mappedPort), "upnp-port-unmapping").start();
+            new Thread(() -> runUpnpWithMulticastLock(mappedPort, false), "upnp-port-unmapping").start();
         }
         CallAudioState.setMuted(true);
         stopService(new android.content.Intent(this, CallOverlayService.class));
