@@ -13,7 +13,8 @@ int main() {
     assert(register_peer(host, "bob"));
     assert(!register_peer(host, ""));
 
-    assert(accept_signal(host, "alice", "ice", R"({"candidate":"candidate:1"})"));\n    assert(accept_signal(host, "alice", "offer", R"({"type":"offer","sdp":"v=0"})"));
+    assert(accept_signal(host, "alice", "ice", R"({"candidate":"candidate:1"})"));
+    assert(accept_signal(host, "alice", "offer", R"({"type":"offer","sdp":"v=0"})"));
     assert(!accept_signal(host, "mallory", "answer", R"({"sdp":"v=0"})"));
     assert(!accept_signal(host, "alice", "offer", R"({"type":"offer"})"));
     assert(!accept_signal(host, "alice", "ice", R"({"candidate":""})"));
