@@ -65,3 +65,12 @@ Open in Android Studio with Android SDK 35, Android NDK, CMake 3.22.1, and JDK 1
 
 ## License
 No license has been selected. All rights are reserved unless a license file is added.
+
+
+## Diagnostic logs
+
+The app writes diagnostic logs to the app-specific external files directory:
+
+`/storage/emulated/0/Android/data/io.github.alamingamer15ig.simplemessaging/files/logs.txt`
+
+The logger appends timestamped Java and native C++ events, including room lifecycle, TCP signaling, WebRTC state/errors, and UPnP mapping results. At approximately 1 MiB, the current log rotates to `logs.previous.txt`. It does not record chat message contents or microphone audio. Android may remove this app-specific directory when the app is uninstalled.
