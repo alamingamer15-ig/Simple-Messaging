@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="20dp" android:gravity="center_horizontal">
+<LinearLayout android:id="@+id/menu_screen" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:gravity="center" android:paddingTop="48dp">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/app_name" android:textSize="28sp" android:textStyle="bold" android:paddingBottom="36dp"/>
+<Button android:id="@+id/open_join" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Join"/>
+<Button android:id="@+id/open_create" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Create"/>
+</LinearLayout>
+<LinearLayout android:id="@+id/join_screen" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Join" android:textSize="24sp" android:textStyle="bold" android:paddingBottom="16dp"/>
+<EditText android:id="@+id/join_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Name" android:singleLine="true" android:inputType="textPersonName"/>
+<EditText android:id="@+id/join_ip" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="IP" android:singleLine="true" android:inputType="textUri"/>
+<EditText android:id="@+id/join_port" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Port" android:singleLine="true" android:inputType="number"/>
+<Switch android:id="@+id/join_age" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="I agree I am over 13" android:checked="false" android:paddingTop="12dp" android:paddingBottom="12dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+<Button android:id="@+id/join_submit" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Join" android:enabled="false"/>
+<Button android:id="@+id/join_cancel" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cancel"/>
+</LinearLayout></LinearLayout>
+<LinearLayout android:id="@+id/create_screen" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Create" android:textSize="24sp" android:textStyle="bold" android:paddingBottom="16dp"/>
+<EditText android:id="@+id/create_port" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Port" android:singleLine="true" android:inputType="number"/>
+<EditText android:id="@+id/create_name" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Name" android:singleLine="true" android:inputType="textPersonName"/>
+<Switch android:id="@+id/create_age" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="I agree I am over 13" android:checked="false" android:paddingTop="12dp" android:paddingBottom="12dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+<Button android:id="@+id/create_submit" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Create" android:enabled="false"/>
+<Button android:id="@+id/create_cancel" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Cancel"/>
+</LinearLayout></LinearLayout>
+<LinearLayout android:id="@+id/room_screen" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
+<TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Room" android:textSize="22sp" android:textStyle="bold"/>
+<TextView android:id="@+id/message_log" android:layout_width="match_parent" android:layout_height="220dp" android:gravity="top" android:padding="8dp" android:text="Messages appear here."/>
+<EditText android:id="@+id/message_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Message"/>
+<Button android:id="@+id/send_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Send"/>
+<Button android:id="@+id/mute_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mute microphone"/>
+<Button android:id="@+id/leave_room" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Leave"/>
+</LinearLayout>
+</LinearLayout></ScrollView>
