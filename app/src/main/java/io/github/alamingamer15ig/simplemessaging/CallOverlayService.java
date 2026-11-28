@@ -2,7 +2,9 @@ package io.github.alamingamer15ig.simplemessaging;
 
 import android.app.*;
 import android.content.*;
+import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.drawable.GradientDrawable;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -13,6 +15,9 @@ public class CallOverlayService extends Service {
     public static final String END="io.github.alamingamer15ig.simplemessaging.END";
     public static final String SHOW_OVERLAY="io.github.alamingamer15ig.simplemessaging.SHOW_OVERLAY";
     private static final String CHANNEL="active_call";
+    // Requested geometry is a 160px diameter (80px radius), in physical pixels.
+    private static final int OVERLAY_DIAMETER_PX=160;
+    private static final int OVERLAY_BACKGROUND=Color.rgb(5,5,5);
     private WindowManager wm;
     private View bubble;
     private boolean muted;
@@ -67,14 +72,23 @@ public class CallOverlayService extends Service {
     private void addBubble() {
         Button b=new Button(this);
         b.setText(muted?"🔇":"🎙");
-        b.setTextSize(20);
+        b.setTextSize(28);
+        b.setTextColor(Color.WHITE);
         b.setAllCaps(false);
-        WindowManager.LayoutParams p=new WindowManager.LayoutParams(dp(64),dp(64),
+        b.setPadding(0,0,0,0);
+        b.setMinWidth(0);
+        b.setMinHeight(0);
+        b.setBackground(circleBackground());
+        if(Build.VERSION.SDK_INT>=21)b.setBackgroundTintList(null);
+
+        WindowManager.LayoutParams p=new WindowManager.LayoutParams(
+            OVERLAY_DIAMETER_PX,OVERLAY_DIAMETER_PX,
             Build.VERSION.SDK_INT>=26?WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY:WindowManager.LayoutParams.TYPE_PHONE,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,PixelFormat.TRANSLUCENT);
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE|WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT);
         p.gravity=Gravity.TOP|Gravity.START;
-        p.x=dp(12);
-        p.y=dp(150);
+        p.x=12;
+        p.y=150;
         b.setOnTouchListener((v,e)->{
             if(e.getAction()==MotionEvent.ACTION_DOWN){downX=(int)e.getRawX();downY=(int)e.getRawY();originX=p.x;originY=p.y;moved=false;return true;}
             if(e.getAction()==MotionEvent.ACTION_MOVE){
@@ -90,12 +104,17 @@ public class CallOverlayService extends Service {
         wm.addView(bubble,p);
     }
 
-    private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    private GradientDrawable circleBackground() {
+        GradientDrawable shape=new GradientDrawable();
+        shape.setShape(GradientDrawable.OVAL);
+        shape.setColor(OVERLAY_BACKGROUND);
+        return shape;
+    }
 
     private void clamp(WindowManager.LayoutParams p){
         android.util.DisplayMetrics d=getResources().getDisplayMetrics();
-        p.x=Math.max(0,Math.min(p.x,d.widthPixels-dp(64)));
-        p.y=Math.max(0,Math.min(p.y,d.heightPixels-dp(64)));
+        p.x=Math.max(0,Math.min(p.x,d.widthPixels-OVERLAY_DIAMETER_PX));
+        p.y=Math.max(0,Math.min(p.y,d.heightPixels-OVERLAY_DIAMETER_PX));
     }
 
     private void toggle() {
