@@ -27,6 +27,9 @@ public class MainActivity extends Activity {
     private boolean muted = false;
     private boolean speakerEnabled = false;
     private boolean leavingRoom = false;
+    private volatile int hostedPort = 0;
+    private native boolean nativeUpnpMapTcp(int port);
+    private native void nativeUpnpUnmapTcp(int port);
     private static final int REQUEST_OVERLAY_PERMISSION = 703;
 
     private final CallAudioState.Listener callAudioListener = new CallAudioState.Listener() {
@@ -172,6 +175,8 @@ public class MainActivity extends Activity {
                     });
                 }
             });
+            hostedPort = p;
+            startUpnpMapping(p);
             audioController.start();
             CallAudioState.setMuted(false);
             mediaRoom = WebRtcRoom.createHost(this,
@@ -198,6 +203,24 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void startUpnpMapping(int port) {
+        new Thread(() -> {
+            boolean mapped = nativeUpnpMapTcp(port);
+            if (hostedPort != port) {
+                if (mapped) nativeUpnpUnmapTcp(port);
+                return;
+            }
+            runOnUiThread(() -> {
+                if (hostedPort != port) return;
+                if (mapped) {
+                    toast("UPnP mapped TCP port " + port + ". Router forwarding is automatic.");
+                } else {
+                    toast("UPnP gateway not found or mapping rejected. For internet hosting, manually forward TCP port "
+                            + port + " on your router.");
+                }
+            });
+        }, "upnp-port-mapping").start();
+    }
     private void askHostApproval(TcpSignaling.JoinRequest request) {
         new AlertDialog.Builder(this)
             .setTitle("Join request")
@@ -297,6 +320,11 @@ public class MainActivity extends Activity {
     }
 
     private void closeMediaRoom() {
+        int mappedPort = hostedPort;
+        hostedPort = 0;
+        if (mappedPort > 0) {
+            new Thread(() -> nativeUpnpUnmapTcp(mappedPort), "upnp-port-unmapping").start();
+        }
         CallAudioState.setMuted(true);
         stopService(new android.content.Intent(this, CallOverlayService.class));
         if (mediaRoom != null) { mediaRoom.close(); mediaRoom = null; }
