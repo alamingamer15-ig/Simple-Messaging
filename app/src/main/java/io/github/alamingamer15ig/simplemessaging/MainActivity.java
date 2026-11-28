@@ -22,6 +22,7 @@ public class MainActivity extends Activity {
     private TextView messageLog, roomStatus, participantList;
     private TcpSignaling.Server server;
     private TcpSignaling.Client client;
+    private WebRtcRoom mediaRoom;
     private boolean muted = false;
     private boolean leavingRoom = false;
 
@@ -72,6 +73,11 @@ public class MainActivity extends Activity {
         String name=joinName.getText().toString().trim(), ip=joinIp.getText().toString().trim();
         int p=port(joinPort);
         if(!joinAge.isChecked()) return;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 701);
+            toast("Allow microphone access, then press Join again.");
+            return;
+        }
         if(name.isEmpty() || name.length()>32 || p<1 || !nativeValidateEndpoint(ip,p)) {
             toast("Enter a name (max 32 characters), IP address, and valid port.");
             return;
@@ -82,12 +88,24 @@ public class MainActivity extends Activity {
             @Override public void onJoined(String clientId, String hostName) {
                 show(roomScreen);
                 roomStatus.setText("Connected to " + hostName + ". Waiting for room details...");
-                messageLog.setText("Connected. TCP signaling is active.");
+                messageLog.setText("Connected. Starting encrypted WebRTC media...");
+                mediaRoom = WebRtcRoom.createClient(MainActivity.this,
+                    (peerId, packet) -> { if (client != null) client.sendSignal(packet); },
+                    new WebRtcRoom.Listener() {
+                        @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
+                        @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
+                        @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
+                    });
+                mediaRoom.connectToHost();
             }
             @Override public void onRoomState(List<String> names) { updateParticipants(names); }
+            @Override public void onSignal(String fromClientId, org.json.JSONObject payload) {
+                if (mediaRoom != null) mediaRoom.handleSignal(fromClientId, payload);
+            }
             @Override public void onClosed(String reason) {
                 if (!leavingRoom) {
                     client = null;
+                    closeMediaRoom();
                     show(menuScreen);
                     toast(reason);
                 }
@@ -102,6 +120,11 @@ public class MainActivity extends Activity {
         String name=createName.getText().toString().trim();
         int p=port(createPort);
         if(!createAge.isChecked()) return;
+        if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 702);
+            toast("Allow microphone access, then press Create again.");
+            return;
+        }
         if(name.isEmpty() || name.length()>32 || p<1) {
             toast("Enter a name (max 32 characters) and valid port.");
             return;
@@ -111,14 +134,25 @@ public class MainActivity extends Activity {
                 @Override public void onStatus(String message) { roomStatus.setText(message); }
                 @Override public void onJoinRequest(TcpSignaling.JoinRequest request) { askHostApproval(request); }
                 @Override public void onRoomState(List<String> names) { updateParticipants(names); }
+                @Override public void onSignal(String fromClientId, org.json.JSONObject payload) {
+                    if (mediaRoom != null) mediaRoom.handleSignal(fromClientId, payload);
+                }
                 @Override public void onClosed(String reason) {
                     if (!leavingRoom) {
                         server = null;
+                        closeMediaRoom();
                         show(menuScreen);
                         toast(reason);
                     }
                 }
             });
+            mediaRoom = WebRtcRoom.createHost(this,
+                (peerId, packet) -> { if (server != null) server.sendSignal(peerId, packet); },
+                new WebRtcRoom.Listener() {
+                    @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
+                    @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
+                    @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
+                });
             show(roomScreen);
             roomStatus.setText("Room hosted. Waiting for participants...");
             messageLog.setText("Room created. Incoming participants require your approval.");
@@ -153,6 +187,7 @@ public class MainActivity extends Activity {
 
     private void toggleMute() {
         muted=!muted; nativeSetMuted(muted);
+        if (mediaRoom != null) mediaRoom.setMuted(muted);
         ((Button)findViewById(R.id.mute_button)).setText(muted?"Unmute microphone":"Mute microphone");
     }
 
@@ -164,6 +199,7 @@ public class MainActivity extends Activity {
 
     private void leaveRoom() {
         leavingRoom = true;
+        closeMediaRoom();
         if (client != null) { client.close(); client = null; }
         if (server != null) { server.close(); server = null; }
         muted=true; nativeSetMuted(true);
@@ -174,7 +210,12 @@ public class MainActivity extends Activity {
         show(menuScreen);
     }
 
+    private void closeMediaRoom() {
+        if (mediaRoom != null) { mediaRoom.close(); mediaRoom = null; }
+    }
+
     @Override protected void onDestroy() {
+        closeMediaRoom();
         if (client != null) client.close();
         if (server != null) server.close();
         super.onDestroy();
