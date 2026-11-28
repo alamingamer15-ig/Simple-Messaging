@@ -14,6 +14,7 @@ public class CallOverlayService extends Service {
     public static final String TOGGLE="io.github.alamingamer15ig.simplemessaging.TOGGLE";
     public static final String END="io.github.alamingamer15ig.simplemessaging.END";
     public static final String SHOW_OVERLAY="io.github.alamingamer15ig.simplemessaging.SHOW_OVERLAY";
+    public static final String HIDE_OVERLAY="io.github.alamingamer15ig.simplemessaging.HIDE_OVERLAY";
     private static final String CHANNEL="active_call";
     // Requested geometry is a 160px diameter (80px radius), in physical pixels.
     private static final int OVERLAY_DIAMETER_PX=160;
@@ -43,7 +44,14 @@ public class CallOverlayService extends Service {
 
     @Override public int onStartCommand(Intent i,int flags,int id) {
         if(i!=null&&TOGGLE.equals(i.getAction())) toggle();
-        if(i!=null&&SHOW_OVERLAY.equals(i.getAction())&&Settings.canDrawOverlays(this)&&bubble==null) addBubble();
+        if(i!=null&&SHOW_OVERLAY.equals(i.getAction())&&Settings.canDrawOverlays(this)&&bubble==null) {
+            addBubble();
+            refreshControls();
+        }
+        if(i!=null&&HIDE_OVERLAY.equals(i.getAction())) {
+            removeBubble();
+            refreshControls();
+        }
         if(i!=null&&END.equals(i.getAction())) {
             CallAudioState.requestEnd();
             stopSelf();
@@ -62,6 +70,8 @@ public class CallOverlayService extends Service {
         PendingIntent open=PendingIntent.getActivity(this,1,new Intent(this,MainActivity.class),PendingIntent.FLAG_UPDATE_CURRENT|immutable());
         PendingIntent mute=PendingIntent.getService(this,2,new Intent(this,CallOverlayService.class).setAction(TOGGLE),PendingIntent.FLAG_UPDATE_CURRENT|immutable());
         PendingIntent end=PendingIntent.getService(this,3,new Intent(this,CallOverlayService.class).setAction(END),PendingIntent.FLAG_UPDATE_CURRENT|immutable());
+        PendingIntent visibility=PendingIntent.getService(this,4,new Intent(this,CallOverlayService.class)
+            .setAction(bubble==null?SHOW_OVERLAY:HIDE_OVERLAY),PendingIntent.FLAG_UPDATE_CURRENT|immutable());
         Notification.Builder b=Build.VERSION.SDK_INT>=26?new Notification.Builder(this,CHANNEL):new Notification.Builder(this);
         return b.setSmallIcon(android.R.drawable.sym_call_incoming).setContentTitle("Simple Messaging")
             .setContentText(muted?"Microphone muted":"Microphone unmuted").setContentIntent(open).setOngoing(true)
@@ -117,6 +127,14 @@ public class CallOverlayService extends Service {
         p.y=Math.max(0,Math.min(p.y,d.heightPixels-OVERLAY_DIAMETER_PX));
     }
 
+    private void removeBubble() {
+        if(bubble==null)return;
+        View current=bubble;
+        bubble=null;
+        try { wm.removeView(current); }
+        catch(IllegalArgumentException ignored) { }
+    }
+
     private void toggle() {
         CallAudioState.toggleMuted();
     }
@@ -129,7 +147,7 @@ public class CallOverlayService extends Service {
 
     @Override public void onDestroy(){
         CallAudioState.removeListener(audioStateListener);
-        if(bubble!=null){wm.removeView(bubble);bubble=null;}
+        removeBubble();
         stopForeground(true);
         super.onDestroy();
     }
