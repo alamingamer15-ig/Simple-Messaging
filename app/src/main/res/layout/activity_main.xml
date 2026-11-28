@@ -29,10 +29,10 @@
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Room" android:textSize="22sp" android:textStyle="bold"/>
 <TextView android:id="@+id/room_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Room status" android:paddingTop="8dp" android:paddingBottom="8dp"/>
 <TextView android:id="@+id/participant_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Participants (0/8)" android:padding="8dp"/>
-<TextView android:id="@+id/message_log" android:layout_width="match_parent" android:layout_height="220dp" android:gravity="top" android:padding="8dp" android:text="Messages appear here."/>
+<ScrollView android:id="@+id/message_scroll" android:layout_width="match_parent" android:layout_height="220dp" android:fillViewport="true" android:scrollbars="vertical" android:background="#1E1E1E"><TextView android:id="@+id/message_log" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="220dp" android:gravity="top" android:padding="8dp" android:text="Messages appear here."/></ScrollView>
 <EditText android:id="@+id/message_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Message"/>
 <Button android:id="@+id/send_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Send"/>
-<Button android:id="@+id/speaker_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Use speaker"/>\n<Button android:id="@+id/mute_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mute microphone"/>
+<Button android:id="@+id/speaker_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Use speaker"/><Button android:id="@+id/mute_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mute microphone"/>
 <Button android:id="@+id/leave_room" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Leave"/>
 </LinearLayout>
 </LinearLayout></ScrollView>
