@@ -39,6 +39,7 @@ public class CallOverlayService extends Service {
         createChannel();
         startForeground(41,notification());
         if(Settings.canDrawOverlays(this)) addBubble();
+        refreshControls();
         CallAudioState.addListener(audioStateListener);
     }
 
