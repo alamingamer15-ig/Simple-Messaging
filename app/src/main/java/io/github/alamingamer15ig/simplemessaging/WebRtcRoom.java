@@ -57,12 +57,15 @@ public final class WebRtcRoom {
     private final Map<String, PeerLink> links = new ConcurrentHashMap<>();
     private volatile boolean closed;
     private PeerLink clientLink;
+    private final long nativeSession;
 
     private WebRtcRoom(Context context, boolean host, Signaler signaler, Listener listener) {
         this.context = context.getApplicationContext();
         this.host = host;
         this.signaler = signaler;
         this.listener = listener;
+        nativeSession = nativeCreateSession(host);
+        if (nativeSession == 0) throw new IllegalStateException("Could not create native RTC session.");
 
         PeerConnectionFactory.InitializationOptions options =
                 PeerConnectionFactory.InitializationOptions.builder(this.context)
@@ -87,9 +90,18 @@ public final class WebRtcRoom {
         return new WebRtcRoom(context, false, signaler, listener);
     }
 
+    private native long nativeCreateSession(boolean host);
+    private native boolean nativeRegisterPeer(long session, String peerId);
+    private native void nativeRemovePeer(long session, String peerId);
+    private native boolean nativeAcceptSignal(long session, String peerId, String type, String payload);
+    private native boolean nativeShouldRelay(long session, String fromId, String toId);
+    private native void nativeSetRtcMuted(long session, boolean muted);
+    private native void nativeCloseSession(long session);
+
     /** Client starts one offer after the TCP host has approved its join. */
     public synchronized void connectToHost() {
         if (host || closed || clientLink != null) return;
+        if (!nativeRegisterPeer(nativeSession, "host")) { listener.onError("Native RTC rejected host peer."); return; }
         PeerLink link = new PeerLink("host", true);
         clientLink = link;
         links.put("host", link);
@@ -100,6 +112,10 @@ public final class WebRtcRoom {
     public void handleSignal(String fromId, JSONObject payload) {
         if (closed || payload == null) return;
         String type = payload.optString("type");
+        if (!nativeAcceptSignal(nativeSession, fromId, type, payload.toString())) {
+            listener.onError("Native RTC rejected an invalid or unexpected signal.");
+            return;
+        }
         if (host && ("offer".equals(type) || "ice".equals(type))) {
             PeerLink link = links.get(fromId);
             if (link == null) {
@@ -138,7 +154,7 @@ public final class WebRtcRoom {
     private void relayChat(String fromId, String message) {
         if (!host || closed) return;
         for (Map.Entry<String, PeerLink> entry : links.entrySet()) {
-            if (!entry.getKey().equals(fromId)) entry.getValue().sendData(message);
+            if (nativeShouldRelay(nativeSession, fromId, entry.getKey())) entry.getValue().sendData(message);
         }
         listener.onChat(fromId, message);
     }
@@ -171,7 +187,7 @@ public final class WebRtcRoom {
                     listener.onState("WebRTC " + id + ": " + state.name());
                     if (state == PeerConnection.IceConnectionState.FAILED ||
                             state == PeerConnection.IceConnectionState.CLOSED) {
-                        if (host) links.remove(id);
+                        if (host && links.remove(id) != null) nativeRemovePeer(nativeSession, id);
                     }
                 }
                 @Override public void onIceConnectionReceivingChange(boolean receiving) {}
@@ -310,6 +326,7 @@ public final class WebRtcRoom {
         }
 
         void close() {
+            nativeRemovePeer(nativeSession, id);
             if (dataChannel != null) {
                 dataChannel.unregisterObserver();
                 dataChannel.close();
@@ -321,7 +338,10 @@ public final class WebRtcRoom {
         }
     }
 
-    public void setMuted(boolean muted) { audioTrack.setEnabled(!muted); }
+    public void setMuted(boolean muted) {
+        nativeSetRtcMuted(nativeSession, muted);
+        audioTrack.setEnabled(!muted);
+    }
 
     public void close() {
         if (closed) return;
@@ -332,5 +352,6 @@ public final class WebRtcRoom {
         audioTrack.dispose();
         audioSource.dispose();
         factory.dispose();
+        nativeCloseSession(nativeSession);
     }
 }
