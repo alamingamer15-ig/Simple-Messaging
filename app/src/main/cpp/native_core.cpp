@@ -4,6 +4,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 
 namespace {
 struct RtcSession {
@@ -88,8 +89,10 @@ Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeAcceptSignal(
     auto it = g_sessions.find(handle);
     if (it == g_sessions.end() || it->second.closed) return JNI_FALSE;
     RtcSession& session = it->second;
-    if (session.host && type == "offer") session.peers.insert(peer);
-    return session.peers.find(peer) != session.peers.end() ? JNI_TRUE : JNI_FALSE;
+    if (session.host && (type == "offer" || type == "ice")) session.peers.insert(peer);
+    const bool known = session.peers.find(peer) != session.peers.end();
+    const bool clientHostAlias = !session.host && session.peers.find("host") != session.peers.end();
+    return (known || clientHostAlias) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
