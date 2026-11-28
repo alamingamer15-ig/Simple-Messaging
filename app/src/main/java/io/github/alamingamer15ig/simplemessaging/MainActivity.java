@@ -45,10 +45,15 @@ public class MainActivity extends Activity {
         }
     };
 
-    private native boolean nativeValidateEndpoint(String ip, int port);\n    private native void nativeSetLogPath(String path);
+    private native boolean nativeValidateEndpoint(String ip, int port);
+    private native void nativeSetLogPath(String path);\n    private native void nativeSetLogPath(String path);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
+        AppLogger.initialize(this);
+        String logPath = AppLogger.getLogPath();
+        if (logPath != null) nativeSetLogPath(logPath);
+        AppLogger.info("APP", "Application started");
         setContentView(R.layout.activity_main);
         bindViews();
         audioController = new AudioManagerController(this);
@@ -90,7 +95,8 @@ public class MainActivity extends Activity {
         catch(NumberFormatException e) { return -1; }
     }
 
-    private void joinRoom() {\n        AppLogger.info("ROOM", "Join requested");
+    private void joinRoom() {
+        AppLogger.info("ROOM", "Join requested");\n        AppLogger.info("ROOM", "Join requested");
         String name=joinName.getText().toString().trim(), ip=joinIp.getText().toString().trim();
         int p=port(joinPort);
         if(!joinAge.isChecked()) return;
@@ -146,7 +152,8 @@ public class MainActivity extends Activity {
         show(roomScreen);
     }
 
-    private void createRoom() {\n        AppLogger.info("ROOM", "Host room requested");
+    private void createRoom() {
+        AppLogger.info("ROOM", "Host room requested");\n        AppLogger.info("ROOM", "Host room requested");
         String name=createName.getText().toString().trim();
         int p=port(createPort);
         if(!createAge.isChecked()) return;
@@ -180,6 +187,7 @@ public class MainActivity extends Activity {
                 }
             });
             hostedPort = p;
+            AppLogger.info("TCP", "Host listener started on port " + p);
             startUpnpMapping(p);
             audioController.start();
             CallAudioState.setMuted(false);
@@ -199,11 +207,13 @@ public class MainActivity extends Activity {
         } catch (IOException error) {
             closeMediaRoom();
             if (server != null) { server.close(); server = null; }
-            AppLogger.error("ROOM", "Room creation failed", error);\n            toast("Could not host on that port: " + error.getMessage());
+            AppLogger.error("ROOM", "Room creation failed", error);\n            AppLogger.error("ROOM", "Room creation failed", error);
+            toast("Could not host on that port: " + error.getMessage());
         } catch (RuntimeException error) {
             closeMediaRoom();
             if (server != null) { server.close(); server = null; }
-            AppLogger.error("RTC", "Voice initialization failed", error);\n            toast("Could not initialize voice: " + error.getMessage());
+            AppLogger.error("RTC", "Voice initialization failed", error);\n            AppLogger.error("RTC", "Voice initialization failed", error);
+            toast("Could not initialize voice: " + error.getMessage());
         }
     }
 
@@ -335,7 +345,8 @@ public class MainActivity extends Activity {
         mediaRoom.sendChat(message);
     }
 
-    private void leaveRoom() {\n        AppLogger.info("ROOM", "Leaving room");
+    private void leaveRoom() {
+        AppLogger.info("ROOM", "Leaving room");\n        AppLogger.info("ROOM", "Leaving room");
         leavingRoom = true;
         closeMediaRoom();
         if (client != null) { client.close(); client = null; }
@@ -350,7 +361,8 @@ public class MainActivity extends Activity {
         show(menuScreen);
     }
 
-    private void closeMediaRoom() {\n        AppLogger.info("RTC", "Closing media room");
+    private void closeMediaRoom() {
+        AppLogger.info("RTC", "Closing media room");\n        AppLogger.info("RTC", "Closing media room");
         int mappedPort = hostedPort;
         hostedPort = 0;
         if (mappedPort > 0) {
@@ -368,7 +380,8 @@ public class MainActivity extends Activity {
         CallAudioState.removeListener(callAudioListener);
         if (client != null) client.close();
         if (server != null) server.close();
-        AppLogger.info("APP", "Application activity destroyed");\n        super.onDestroy();
+        AppLogger.info("APP", "Application activity destroyed");\n        AppLogger.info("APP", "Application activity destroyed");
+        super.onDestroy();
     }
 
     private void toast(String s) { Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
