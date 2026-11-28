@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     };
 
     private native boolean nativeValidateEndpoint(String ip, int port);
-    private native void nativeSetLogPath(String path);\n    private native void nativeSetLogPath(String path);
+    private native void nativeSetLogPath(String path);
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
