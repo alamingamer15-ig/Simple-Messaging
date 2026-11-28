@@ -100,13 +100,14 @@ public final class WebRtcRoom {
     public void handleSignal(String fromId, JSONObject payload) {
         if (closed || payload == null) return;
         String type = payload.optString("type");
-        if (host && "offer".equals(type)) {
+        if (host && ("offer".equals(type) || "ice".equals(type))) {
             PeerLink link = links.get(fromId);
             if (link == null) {
                 link = new PeerLink(fromId, false);
                 links.put(fromId, link);
             }
-            link.setRemoteDescription(payload);
+            if ("offer".equals(type)) link.setRemoteDescription(payload);
+            else link.addIce(payload);
         } else {
             PeerLink link = host ? links.get(fromId) : clientLink;
             if (link == null) {
@@ -241,7 +242,7 @@ public final class WebRtcRoom {
                             try {
                                 JSONObject packet = signal("offer");
                                 packet.put("sdp", description.description);
-                                emit(packet);
+                                emit(id, packet);
                             } catch (JSONException error) { listener.onError(error.getMessage()); }
                         }
                         @Override public void onSetFailure(String error) { listener.onError(error); }
