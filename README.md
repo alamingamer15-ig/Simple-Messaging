@@ -13,7 +13,8 @@ Native Android IP-to-IP messaging and voice-chat application.
 - Eight-participant limit including the host
 - Duplicate participant-name rejection (case-insensitive)
 - Live participant list and host-disconnect room closure
-- WebRTC audio tracks on host-client peer connections
+- WebRTC audio tracks on host-client peer connections (Google WebRTC peer engine via its Android Java API)
+- C++17/JNI native RTC session controller: peer registration, signaling payload validation, relay authorization, session teardown, and native mute-state tracking
 - WebRTC DataChannel text transport relayed through the host
 - SDP offer/answer and trickled ICE candidate exchange over the existing TCP signaling channel
 - In-app microphone mute controls the local WebRTC audio track
@@ -21,6 +22,7 @@ Native Android IP-to-IP messaging and voice-chat application.
 ## Current limitations
 TCP room creation, joining, host approval, participant updates, and disconnect handling are implemented. This is **not yet the complete messaging app**:
 - Voice and chat have a first-pass WebRTC implementation, but have not yet been tested between physical devices
+- The native C++ layer controls RTC session state and validates/routes signaling decisions; the actual `PeerConnection`, audio source/track, and DataChannel objects are currently provided by the WebRTC Android SDK's Java API. This is not yet a direct `webrtc::PeerConnection` C++ engine integration
 - Current topology is host-star: each client has a peer connection to the host. The host can hear each client and each client can hear the host, but client-to-client audio mixing/forwarding is not implemented
 - The host relays chat DataChannel messages between connected participants
 - No STUN or TURN servers are configured. ICE host candidates generally work on the same reachable LAN; internet/NAT traversal is not guaranteed, even when the TCP signaling port is reachable
