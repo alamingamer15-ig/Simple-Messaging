@@ -12,13 +12,19 @@ public class CallOverlayService extends Service {
     public static final String TOGGLE="io.github.alamingamer15ig.simplemessaging.TOGGLE";
     public static final String END="io.github.alamingamer15ig.simplemessaging.END";
     public static final String SHOW_OVERLAY="io.github.alamingamer15ig.simplemessaging.SHOW_OVERLAY";
-    public static final String SYNC_STATE="io.github.alamingamer15ig.simplemessaging.SYNC_STATE";
     private static final String CHANNEL="active_call";
     private WindowManager wm;
     private View bubble;
     private boolean muted;
     private int downX,downY,originX,originY;
     private boolean moved;
+    private final CallAudioState.Listener audioStateListener = new CallAudioState.Listener() {
+        @Override public void onMutedChanged(boolean value) {
+            muted=value;
+            refreshControls();
+        }
+        @Override public void onEndRequested() {}
+    };
 
     @Override public void onCreate() {
         super.onCreate();
@@ -27,15 +33,12 @@ public class CallOverlayService extends Service {
         createChannel();
         startForeground(41,notification());
         if(Settings.canDrawOverlays(this)) addBubble();
+        CallAudioState.addListener(audioStateListener);
     }
 
     @Override public int onStartCommand(Intent i,int flags,int id) {
         if(i!=null&&TOGGLE.equals(i.getAction())) toggle();
         if(i!=null&&SHOW_OVERLAY.equals(i.getAction())&&Settings.canDrawOverlays(this)&&bubble==null) addBubble();
-        if(i!=null&&SYNC_STATE.equals(i.getAction())) {
-            muted=CallAudioState.isMuted();
-            refreshControls();
-        }
         if(i!=null&&END.equals(i.getAction())) {
             CallAudioState.requestEnd();
             stopSelf();
@@ -96,8 +99,7 @@ public class CallOverlayService extends Service {
     }
 
     private void toggle() {
-        muted=CallAudioState.toggleMuted();
-        refreshControls();
+        CallAudioState.toggleMuted();
     }
 
     private void refreshControls() {
@@ -107,6 +109,7 @@ public class CallOverlayService extends Service {
     }
 
     @Override public void onDestroy(){
+        CallAudioState.removeListener(audioStateListener);
         if(bubble!=null){wm.removeView(bubble);bubble=null;}
         stopForeground(true);
         super.onDestroy();
