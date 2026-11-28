@@ -3,7 +3,6 @@ package io.github.alamingamer15ig.simplemessaging;
 import android.app.*;
 import android.content.*;
 import android.graphics.PixelFormat;
-import android.media.AudioManager;
 import android.os.*;
 import android.provider.Settings;
 import android.view.*;
@@ -13,10 +12,10 @@ public class CallOverlayService extends Service {
     public static final String TOGGLE="io.github.alamingamer15ig.simplemessaging.TOGGLE";
     public static final String END="io.github.alamingamer15ig.simplemessaging.END";
     private static final String CHANNEL="active_call";
-    private WindowManager wm; private View bubble; private AudioManager audio; private boolean muted;
+    private WindowManager wm; private View bubble; private boolean muted;
     private int downX,downY,originX,originY; private boolean moved;
     @Override public void onCreate() {
-        super.onCreate(); audio=(AudioManager)getSystemService(AUDIO_SERVICE); wm=(WindowManager)getSystemService(WINDOW_SERVICE);
+        super.onCreate(); wm=(WindowManager)getSystemService(WINDOW_SERVICE);
         createChannel(); startForeground(41,notification());
         if(Settings.canDrawOverlays(this)) addBubble();
     }
@@ -66,7 +65,6 @@ public class CallOverlayService extends Service {
         ((NotificationManager)getSystemService(NOTIFICATION_SERVICE)).notify(41,notification());}
     @Override public void onDestroy(){
         if(bubble!=null){wm.removeView(bubble);bubble=null;}
-        if(audio!=null)audio.setMode(AudioManager.MODE_NORMAL);
         super.onDestroy();
     }
     @Override public IBinder onBind(Intent i){return null;}
