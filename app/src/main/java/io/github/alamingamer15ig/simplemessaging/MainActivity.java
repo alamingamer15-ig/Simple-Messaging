@@ -23,7 +23,7 @@ public class MainActivity extends Activity {
     private TcpSignaling.Server server;
     private TcpSignaling.Client client;
     private WebRtcRoom mediaRoom;
-    private boolean muted = false;
+    private boolean muted = false;\n    private AudioManagerController audioController;\n    private boolean speakerEnabled = false;
     private boolean leavingRoom = false;
 
     private native boolean nativeValidateEndpoint(String ip, int port);
@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.join_submit).setOnClickListener(v -> joinRoom());
         findViewById(R.id.create_submit).setOnClickListener(v -> createRoom());
         findViewById(R.id.leave_room).setOnClickListener(v -> leaveRoom());
-        findViewById(R.id.mute_button).setOnClickListener(v -> toggleMute());
+        findViewById(R.id.mute_button).setOnClickListener(v -> toggleMute());\n        findViewById(R.id.speaker_button).setOnClickListener(v -> toggleSpeaker());
         findViewById(R.id.send_button).setOnClickListener(v -> sendLocalMessage());
     }
 
@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
                         @Override public void onChat(String from, String message) { runOnUiThread(() -> messageLog.append("\\n" + ("You".equals(from) ? "You" : from) + ": " + message)); }
                         @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
                     });
-                mediaRoom.connectToHost();
+                mediaRoom.setMuted(muted);\n                mediaRoom.connectToHost();
             }
             @Override public void onRoomState(List<String> names) { updateParticipants(names); }
             @Override public void onSignal(String fromClientId, org.json.JSONObject payload) {
@@ -146,7 +146,7 @@ public class MainActivity extends Activity {
                     }
                 }
             });
-            mediaRoom = WebRtcRoom.createHost(this,
+            audioController.start();\n            mediaRoom = WebRtcRoom.createHost(this,
                 (peerId, packet) -> { if (server != null) server.sendSignal(peerId, packet); },
                 new WebRtcRoom.Listener() {
                     @Override public void onState(String state) { runOnUiThread(() -> roomStatus.setText(state)); }
@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
         ((Button)findViewById(R.id.mute_button)).setText(muted?"Unmute microphone":"Mute microphone");
     }
 
-    private void sendLocalMessage() {
+    private void toggleSpeaker() {\n        speakerEnabled = !speakerEnabled;\n        if (audioController != null && audioController.setSpeakerEnabled(speakerEnabled)) {\n            ((Button)findViewById(R.id.speaker_button)).setText(speakerEnabled ? "Use earpiece / headset" : "Use speaker");\n        } else {\n            speakerEnabled = false;\n            toast("That audio route is not available.");\n        }\n    }\n\n    private void sendLocalMessage() {
         String message = messageInput.getText().toString().trim();
         if (message.isEmpty()) return;
         messageInput.setText("");
@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
         closeMediaRoom();
         if (client != null) { client.close(); client = null; }
         if (server != null) { server.close(); server = null; }
-        muted=true; nativeSetMuted(true);
+        muted=true;\n        speakerEnabled=false;\n        ((Button)findViewById(R.id.mute_button)).setText("Unmute microphone");\n        ((Button)findViewById(R.id.speaker_button)).setText("Use speaker");
         stopService(new android.content.Intent(this,CallOverlayService.class));
         leavingRoom = false;
         joinAge.setChecked(false);
