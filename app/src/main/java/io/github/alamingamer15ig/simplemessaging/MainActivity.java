@@ -167,7 +167,6 @@ public class MainActivity extends Activity {
         if (client != null) { client.close(); client = null; }
         if (server != null) { server.close(); server = null; }
         muted=true; nativeSetMuted(true);
-        stopService(new android.content.Intent(this,TcpSignaling.class));
         stopService(new android.content.Intent(this,CallOverlayService.class));
         leavingRoom = false;
         joinAge.setChecked(false);
