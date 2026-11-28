@@ -27,6 +27,8 @@
 </LinearLayout></LinearLayout>
 <LinearLayout android:id="@+id/room_screen" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:visibility="gone">
 <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Room" android:textSize="22sp" android:textStyle="bold"/>
+<TextView android:id="@+id/room_status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Room status" android:paddingTop="8dp" android:paddingBottom="8dp"/>
+<TextView android:id="@+id/participant_list" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Participants (0/8)" android:padding="8dp"/>
 <TextView android:id="@+id/message_log" android:layout_width="match_parent" android:layout_height="220dp" android:gravity="top" android:padding="8dp" android:text="Messages appear here."/>
 <EditText android:id="@+id/message_input" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Message"/>
 <Button android:id="@+id/send_button" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Send"/>
