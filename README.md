@@ -4,7 +4,8 @@ Native Android IP-to-IP messaging and voice-chat application.
 
 ## Implemented milestone
 - Java Android application with XML layouts
-- C++17 JNI library for endpoint validation and the future media layer
+- Standalone C++17 RTC core in `native/` (no JNI headers or Android dependencies)
+- Thin JNI adapter in `app/src/main/cpp/` connecting Java to the standalone native core
 - Minimum Android API 24; arm64-v8a only
 - Scrollable classic UI designed to tolerate portrait and landscape
 - Required age self-confirmation switch on both Join and Create
@@ -14,7 +15,8 @@ Native Android IP-to-IP messaging and voice-chat application.
 - Duplicate participant-name rejection (case-insensitive)
 - Live participant list and host-disconnect room closure
 - WebRTC audio tracks on host-client peer connections (Google WebRTC peer engine via its Android Java API)
-- C++17/JNI native RTC session controller: peer registration, signaling payload validation, relay authorization, session teardown, and native mute-state tracking
+- C++17 RTC session controller under `native/`: peer registration, signaling payload validation, relay authorization, session teardown, and mute-state tracking
+- JNI-only adapter under `app/src/main/cpp/jni_bridge.cpp`; CMake compiles the root `native/` sources into the Android shared library
 - WebRTC DataChannel text transport relayed through the host
 - SDP offer/answer and trickled ICE candidate exchange over the existing TCP signaling channel
 - In-app microphone mute controls the local WebRTC audio track
