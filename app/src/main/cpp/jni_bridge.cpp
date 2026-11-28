@@ -1,0 +1,81 @@
+#include <jni.h>
+
+#include "rtc_session.hpp"
+
+#include <string>
+
+namespace {
+
+std::string from_java(JNIEnv* env, jstring value) {
+    if (!value) return {};
+    const char* chars = env->GetStringUTFChars(value, nullptr);
+    if (!chars) return {};
+    std::string result(chars);
+    env->ReleaseStringUTFChars(value, chars);
+    return result;
+}
+
+} // namespace
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_MainActivity_nativeValidateEndpoint(
+        JNIEnv* env, jobject, jstring ip, jint port) {
+    if (!ip || port < 1 || port > 65535) return JNI_FALSE;
+    const std::string value = from_java(env, ip);
+    return (!value.empty() && value.find_first_of(" \t\r\n") == std::string::npos)
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeCreateSession(
+        JNIEnv*, jobject, jboolean host) {
+    return static_cast<jlong>(
+            simple_messaging::rtc::create_session(host == JNI_TRUE));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeRegisterPeer(
+        JNIEnv* env, jobject, jlong handle, jstring peer_id) {
+    return simple_messaging::rtc::register_peer(
+            static_cast<simple_messaging::rtc::SessionHandle>(handle),
+            from_java(env, peer_id)) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeRemovePeer(
+        JNIEnv* env, jobject, jlong handle, jstring peer_id) {
+    simple_messaging::rtc::remove_peer(
+            static_cast<simple_messaging::rtc::SessionHandle>(handle),
+            from_java(env, peer_id));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeAcceptSignal(
+        JNIEnv* env, jobject, jlong handle, jstring peer_id, jstring type, jstring payload) {
+    return simple_messaging::rtc::accept_signal(
+            static_cast<simple_messaging::rtc::SessionHandle>(handle),
+            from_java(env, peer_id), from_java(env, type), from_java(env, payload))
+            ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeShouldRelay(
+        JNIEnv* env, jobject, jlong handle, jstring from_id, jstring to_id) {
+    return simple_messaging::rtc::should_relay(
+            static_cast<simple_messaging::rtc::SessionHandle>(handle),
+            from_java(env, from_id), from_java(env, to_id)) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeSetRtcMuted(
+        JNIEnv*, jobject, jlong handle, jboolean muted) {
+    simple_messaging::rtc::set_muted(
+            static_cast<simple_messaging::rtc::SessionHandle>(handle), muted == JNI_TRUE);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_io_github_alamingamer15ig_simplemessaging_WebRtcRoom_nativeCloseSession(
+        JNIEnv*, jobject, jlong handle) {
+    simple_messaging::rtc::close_session(
+            static_cast<simple_messaging::rtc::SessionHandle>(handle));
+}
