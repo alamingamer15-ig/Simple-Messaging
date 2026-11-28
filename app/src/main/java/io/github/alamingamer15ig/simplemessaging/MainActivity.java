@@ -28,6 +28,15 @@ public class MainActivity extends Activity {
     private boolean speakerEnabled = false;
     private boolean leavingRoom = false;
 
+    private final CallAudioState.Listener callAudioListener = new CallAudioState.Listener() {
+        @Override public void onMutedChanged(boolean value) {
+            runOnUiThread(() -> applyMutedState(value));
+        }
+        @Override public void onEndRequested() {
+            runOnUiThread(() -> leaveRoom());
+        }
+    };
+
     private native boolean nativeValidateEndpoint(String ip, int port);
 
     @Override protected void onCreate(Bundle state) {
@@ -35,6 +44,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         bindViews();
         audioController = new AudioManagerController(this);
+        CallAudioState.register(callAudioListener);
         show(menuScreen);
         findViewById(R.id.open_join).setOnClickListener(v -> show(joinScreen));
         findViewById(R.id.open_create).setOnClickListener(v -> show(createScreen));
@@ -91,6 +101,7 @@ public class MainActivity extends Activity {
             @Override public void onJoined(String clientId, String hostName) {
                 runOnUiThread(() -> {
                     audioController.start();
+                    CallAudioState.setMuted(false);
                     show(roomScreen);
                     roomStatus.setText("Connected to " + hostName + ". Starting WebRTC...");
                     messageLog.setText("Connected. Starting encrypted WebRTC media...");
@@ -102,6 +113,7 @@ public class MainActivity extends Activity {
                             @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
                         });
                     mediaRoom.setMuted(muted);
+                    startCallOverlayService();
                     mediaRoom.connectToHost();
                 });
             }
@@ -160,6 +172,7 @@ public class MainActivity extends Activity {
                 }
             });
             audioController.start();
+            CallAudioState.setMuted(false);
             mediaRoom = WebRtcRoom.createHost(this,
                 (peerId, packet) -> { if (server != null) server.sendSignal(peerId, packet); },
                 new WebRtcRoom.Listener() {
@@ -168,6 +181,7 @@ public class MainActivity extends Activity {
                     @Override public void onError(String error) { runOnUiThread(() -> toast(error)); }
                 });
             mediaRoom.setMuted(muted);
+            startCallOverlayService();
             show(roomScreen);
             roomStatus.setText("Room hosted. Waiting for participants...");
             messageLog.setText("Room created. Incoming participants require your approval.");
@@ -201,9 +215,25 @@ public class MainActivity extends Activity {
     }
 
     private void toggleMute() {
-        muted = !muted;
-        if (mediaRoom != null) mediaRoom.setMuted(muted);
-        ((Button)findViewById(R.id.mute_button)).setText(muted ? "Unmute microphone" : "Mute microphone");
+        CallAudioState.toggleMuted();
+    }
+
+    private void applyMutedState(boolean value) {
+        muted = value;
+        if (mediaRoom != null) mediaRoom.setMuted(value);
+        View muteButton = findViewById(R.id.mute_button);
+        if (muteButton instanceof Button) {
+            ((Button) muteButton).setText(value ? "Unmute microphone" : "Mute microphone");
+        }
+    }
+
+    private void startCallOverlayService() {
+        android.content.Intent intent = new android.content.Intent(this, CallOverlayService.class);
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            startForegroundService(intent);
+        } else {
+            startService(intent);
+        }
     }
 
     private void toggleSpeaker() {
@@ -229,11 +259,10 @@ public class MainActivity extends Activity {
         closeMediaRoom();
         if (client != null) { client.close(); client = null; }
         if (server != null) { server.close(); server = null; }
-        muted = true;
+        CallAudioState.setMuted(true);
         speakerEnabled = false;
         ((Button)findViewById(R.id.mute_button)).setText("Unmute microphone");
         ((Button)findViewById(R.id.speaker_button)).setText("Use speaker");
-        stopService(new android.content.Intent(this,CallOverlayService.class));
         leavingRoom = false;
         joinAge.setChecked(false);
         createAge.setChecked(false);
@@ -241,6 +270,8 @@ public class MainActivity extends Activity {
     }
 
     private void closeMediaRoom() {
+        CallAudioState.setMuted(true);
+        stopService(new android.content.Intent(this, CallOverlayService.class));
         if (mediaRoom != null) { mediaRoom.close(); mediaRoom = null; }
         if (audioController != null) audioController.restore();
         speakerEnabled = false;
@@ -248,6 +279,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         closeMediaRoom();
+        CallAudioState.unregister(callAudioListener);
         if (client != null) client.close();
         if (server != null) server.close();
         super.onDestroy();
