@@ -1,5 +1,8 @@
 package io.github.alamingamer15ig.simplemessaging;
 
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
+
 /** Process-wide mute state shared by the activity and the call overlay service. */
 public final class CallAudioState {
     public interface Listener {
@@ -8,17 +11,18 @@ public final class CallAudioState {
     }
 
     private static volatile boolean muted = true;
-    private static Listener listener;
+    private static final Set<Listener> listeners = new CopyOnWriteArraySet<>();
 
     private CallAudioState() {}
 
-    public static synchronized void register(Listener value) {
-        listener = value;
-        if (value != null) value.onMutedChanged(muted);
+    public static void addListener(Listener listener) {
+        if (listener == null) return;
+        listeners.add(listener);
+        listener.onMutedChanged(muted);
     }
 
-    public static synchronized void unregister(Listener value) {
-        if (listener == value) listener = null;
+    public static void removeListener(Listener listener) {
+        listeners.remove(listener);
     }
 
     public static boolean isMuted() {
@@ -26,35 +30,18 @@ public final class CallAudioState {
     }
 
     public static void setMuted(boolean value) {
-        Listener target;
-        synchronized (CallAudioState.class) {
-            muted = value;
-            target = listener;
-        }
-        if (target != null) target.onMutedChanged(value);
+        muted = value;
+        for (Listener listener : listeners) listener.onMutedChanged(value);
     }
 
     public static boolean toggleMuted() {
-        boolean value;
-        Listener target;
-        synchronized (CallAudioState.class) {
-            muted = !muted;
-            value = muted;
-            target = listener;
-        }
-        if (target != null) target.onMutedChanged(value);
+        boolean value = !muted;
+        setMuted(value);
         return value;
     }
 
     public static void requestEnd() {
-        Listener target;
-        synchronized (CallAudioState.class) {
-            muted = true;
-            target = listener;
-        }
-        if (target != null) {
-            target.onMutedChanged(true);
-            target.onEndRequested();
-        }
+        setMuted(true);
+        for (Listener listener : listeners) listener.onEndRequested();
     }
 }
