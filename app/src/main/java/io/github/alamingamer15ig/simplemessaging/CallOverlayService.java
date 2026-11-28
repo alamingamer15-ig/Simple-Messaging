@@ -11,6 +11,7 @@ import android.widget.Button;
 public class CallOverlayService extends Service {
     public static final String TOGGLE="io.github.alamingamer15ig.simplemessaging.TOGGLE";
     public static final String END="io.github.alamingamer15ig.simplemessaging.END";
+    public static final String SHOW_OVERLAY="io.github.alamingamer15ig.simplemessaging.SHOW_OVERLAY";
     private static final String CHANNEL="active_call";
     private WindowManager wm;
     private View bubble;
@@ -29,6 +30,7 @@ public class CallOverlayService extends Service {
 
     @Override public int onStartCommand(Intent i,int flags,int id) {
         if(i!=null&&TOGGLE.equals(i.getAction())) toggle();
+        if(i!=null&&SHOW_OVERLAY.equals(i.getAction())&&Settings.canDrawOverlays(this)&&bubble==null) addBubble();
         if(i!=null&&END.equals(i.getAction())) {
             CallAudioState.requestEnd();
             stopSelf();
