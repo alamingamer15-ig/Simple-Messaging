@@ -6,7 +6,7 @@ Native Android IP-to-IP messaging and voice-chat application.
 - Java Android application with XML layouts
 - Standalone C++17 RTC core in `native/` (no JNI headers or Android dependencies)
 - Thin JNI adapter in `app/src/main/cpp/` connecting Java to the standalone native core
-- Minimum Android API 24; arm64-v8a only
+- Minimum Android API 24; arm64-v8a and armeabi-v7a (32-bit ARM) support
 - Scrollable classic UI designed to tolerate portrait and landscape
 - Required age self-confirmation switch on both Join and Create
 - Direct TCP room signaling with UTF-8 JSON-line packets
@@ -50,7 +50,7 @@ The TCP signaling transport is currently plain TCP (not TLS) and uses one UTF-8 
 The host is authoritative. It counts itself toward the eight-person limit, approves every new participant, and closes all client connections when it leaves. Names are limited to 32 characters and are unique without regard to case. Signaling packets are capped at 64 KiB.
 
 ## Build
-Open in Android Studio with Android SDK 35, Android NDK, CMake 3.22.1, and JDK 17. Build the app module for arm64-v8a. GitHub Actions builds a debug APK for arm64-v8a on pushes to `main` and manual workflow dispatches.
+Open in Android Studio with Android SDK 35, Android NDK, CMake 3.22.1, and JDK 17. Build the app module for arm64-v8a and armeabi-v7a. GitHub Actions builds a debug APK containing both supported ARM ABIs on pushes to `main` and manual workflow dispatches.
 
 ## Project decisions
 - Maximum 8 participants including host
