@@ -17,6 +17,7 @@ public class MainActivity extends Activity {
     static { System.loadLibrary("simplemessaging"); }
 
     private View menuScreen, joinScreen, createScreen, roomScreen;
+    private android.widget.ViewFlipper screenFlipper;
     private EditText joinName, joinIp, joinPort, createName, createPort, messageInput;
     private Switch joinAge, createAge;
     private TextView messageLog, roomStatus, participantList;
@@ -73,6 +74,7 @@ public class MainActivity extends Activity {
     }
 
     private void bindViews() {
+        screenFlipper=findViewById(R.id.screen_flipper);
         menuScreen=findViewById(R.id.menu_screen); joinScreen=findViewById(R.id.join_screen);
         createScreen=findViewById(R.id.create_screen); roomScreen=findViewById(R.id.room_screen);
         joinName=findViewById(R.id.join_name); joinIp=findViewById(R.id.join_ip); joinPort=findViewById(R.id.join_port);
@@ -85,10 +87,14 @@ public class MainActivity extends Activity {
     }
 
     private void show(View target) {
-        menuScreen.setVisibility(target==menuScreen?View.VISIBLE:View.GONE);
-        joinScreen.setVisibility(target==joinScreen?View.VISIBLE:View.GONE);
-        createScreen.setVisibility(target==createScreen?View.VISIBLE:View.GONE);
-        roomScreen.setVisibility(target==roomScreen?View.VISIBLE:View.GONE);
+        int screen = target == menuScreen ? 0
+                : target == joinScreen ? 1
+                : target == createScreen ? 2
+                : target == roomScreen ? 3 : -1;
+        if (screen >= 0) {
+            screenFlipper.setDisplayedChild(screen);
+            screenFlipper.requestLayout();
+        }
     }
 
     private int port(EditText field) {
