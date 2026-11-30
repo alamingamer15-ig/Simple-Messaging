@@ -1,0 +1,198 @@
+# Free Software Anti-Commercial Public License (FSACPL)
+
+**Version 1.0 — Draft**
+
+Copyright © [YEAR] [COPYRIGHT HOLDER]
+
+All rights reserved except as expressly granted under this license.
+
+## 1. Definitions
+
+For the purposes of this license:
+
+- **Software:** The source code, compiled binaries, documentation, and other materials distributed under this license.
+- **Author:** The original copyright holder or any party holding the relevant copyright.
+- **User:** Any individual or organization using the Software.
+- **Non-Profit Organization:** An organization legally established and operated for purposes other than distributing profits to owners or shareholders.
+- **Commercial Use:** Any use primarily intended to obtain monetary compensation, commercial advantage, or financial benefit.
+- **Modified Version:** Any version of the Software that has been altered, adapted, or derived from the original.
+- **Distribution:** Providing, transferring, publishing, or otherwise making copies of the Software available to another party.
+- **Hosted Service:** A service that provides remote access to the Software or its functionality through a network, website, application, API, cloud environment, or other infrastructure.
+- **Publicly Accessible:** Available to the general public, rather than restricted to a genuinely private group or an organization's internal users.
+
+## 2. Granted Permissions
+
+Subject to the terms and conditions of this license, permission is granted to:
+
+1. Use the Software for personal purposes.
+2. Use the Software for educational purposes.
+3. Use the Software for research purposes.
+4. Inspect and study the source code.
+5. Modify the Software and create derivative works.
+6. Redistribute original copies for permitted non-commercial purposes.
+7. Redistribute modified versions under the conditions of this license.
+
+These permissions are worldwide and royalty-free.
+
+## 3. Non-Profit Organization Exemption
+
+Non-Profit Organizations may:
+
+1. Use the Software.
+2. Modify the Software.
+3. Distribute the Software and modified versions.
+4. Operate hosted services using the Software.
+5. Use the Software in their organizational activities.
+
+This exemption applies only while the organization's use remains non-commercial.
+
+A Non-Profit Organization may not use this exemption to facilitate commercial activities for another organization.
+
+All other conditions of this license remain applicable, including source disclosure requirements.
+
+## 4. Anti-Commercial Restrictions
+
+Commercial Use of the Software is prohibited without prior written permission from the copyright holder.
+
+This includes, but is not limited to:
+
+1. Selling the Software or copies of it.
+2. Selling modified versions or derivative works.
+3. Including the Software in a paid product or service.
+4. Using the Software as part of a revenue-generating commercial service.
+5. Using the Software primarily to obtain commercial advantage.
+6. Offering paid access to the Software or its functionality.
+
+Commercial Use is restricted regardless of whether the Software is modified.
+
+### 4.1 Commercial Permission Requests
+
+Organizations requesting commercial permission must provide:
+
+1. Their full legal company name.
+2. A description of the intended use.
+3. Contact information for the requesting organization.
+
+The copyright holder may approve or reject requests at their discretion.
+
+Written permission must be obtained before Commercial Use begins.
+
+Permission granted to one organization does not automatically extend to its affiliates, subsidiaries, contractors, or other parties.
+
+## 5. Hosted, Cloud, and Network Services Restrictions
+
+Commercial organizations may not use the Software to provide, operate, or facilitate a commercial hosted or network-accessible service without prior written permission from the copyright holder.
+
+This restriction includes, but is not limited to:
+
+1. Software-as-a-Service (SaaS).
+2. Cloud-hosted deployments.
+3. Hosted APIs and API-as-a-Service.
+4. Managed software services.
+5. Remote application hosting.
+6. Infrastructure or platform services providing access to the Software's functionality.
+7. Paid access through websites, applications, networks, or other remote interfaces.
+8. Commercially operated instances that provide Software functionality to external users.
+
+This restriction applies whether users receive a copy of the Software or interact with it exclusively through a remote interface.
+
+### 5.1 Non-Profit Exemption
+
+Non-Profit Organizations may operate, host, and provide access to the Software through the services described in this section without commercial-use permission, provided their activities remain non-commercial.
+
+### 5.2 Personal and Non-Commercial Hosting
+
+Personal hosting and genuinely non-commercial hosting are permitted, subject to all other applicable license conditions.
+
+### 5.3 Commercial Permission
+
+Commercial organizations seeking permission must comply with Section 4.1 and obtain explicit written authorization before operating the service commercially.
+
+## 6. Source Code Disclosure and Public Modifications
+
+### 6.1 Private Modifications
+
+Users may modify the Software and keep those modifications private.
+
+No source disclosure obligation arises solely from modifying, privately using, or privately distributing the Software.
+
+Private distribution means distribution limited to a genuinely private group that does not make the Software or its functionality publicly accessible.
+
+### 6.2 Public Distribution
+
+Anyone distributing a Modified Version publicly must:
+
+1. Publish the complete corresponding modified source code.
+2. Include all necessary source files and modifications.
+3. Preserve applicable copyright notices.
+4. Include a copy of this license.
+5. Clearly identify modifications.
+
+The source code must be accessible to recipients without an additional charge and correspond to the exact Modified Version distributed.
+
+### 6.3 Publicly Accessible Services
+
+If a Modified Version is used to operate a publicly accessible service, including a website, hosted application, API, SaaS platform, or cloud service, the operator must publish the complete corresponding modified source code.
+
+This obligation applies even when the source code itself is hosted privately.
+
+### 6.4 Public Impact
+
+A modification is considered publicly exposed when its modified functionality is made available to the general public, whether through distribution or a publicly accessible service.
+
+Keeping modified source code private does not exempt a publicly exposed Modified Version from the disclosure requirements of this section.
+
+### 6.5 Non-Profit Organizations
+
+Non-Profit Organizations receive the same source disclosure exemptions for private modifications and private distribution.
+
+However, publicly distributing or publicly exposing a Modified Version still triggers the applicable source disclosure requirements.
+
+## 7. Redistribution Requirements
+
+Redistribution is permitted for non-commercial purposes, provided that:
+
+1. This license accompanies the redistributed Software.
+2. Existing copyright notices are preserved.
+3. Modifications are clearly identified.
+4. Appropriate attribution is provided.
+5. Recipients are informed of the applicable restrictions.
+6. Applicable source disclosure requirements are fulfilled.
+
+Redistributors may not remove or weaken the restrictions of this license.
+
+## 8. No Additional Restrictions
+
+Recipients must receive the permissions granted by this license without additional restrictions imposed by the redistributor.
+
+Nothing in this section grants permission for Commercial Use or overrides the restrictions in Sections 4 and 5.
+
+## 9. Termination
+
+Any violation of this license terminates the violating user's permissions.
+
+Permissions may be reinstated if the violation is corrected and the copyright holder agrees to reinstatement.
+
+Termination does not eliminate obligations or liabilities arising from violations that occurred before termination.
+
+## 10. Disclaimer of Warranty
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NON-INFRINGEMENT, TO THE EXTENT PERMITTED BY APPLICABLE LAW.
+
+## 11. Limitation of Liability
+
+TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE AUTHORS SHALL NOT BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF OR INABILITY TO USE THE SOFTWARE.
+
+## 12. License Versions
+
+The copyright holder may publish newer versions of this license.
+
+A newer version does not automatically replace the terms governing previously distributed copies unless the applicable licensing terms expressly permit that change.
+
+## 13. Acceptance
+
+By exercising the permissions granted under this license, the User agrees to comply with its terms.
+
+---
+
+**End of Free Software Anti-Commercial Public License (FSACPL) v1.0 — Draft**
