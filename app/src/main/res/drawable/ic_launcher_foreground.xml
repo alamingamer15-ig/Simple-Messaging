@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Studio microphone capsule -->
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M54,24c-6.63,0 -12,5.37 -12,12v18c0,6.63 5.37,12 12,12s12,-5.37 12,-12V36c0,-6.63 -5.37,-12 -12,-12z" />
+    <!-- Grille lines -->
+    <path
+        android:fillColor="#475569"
+        android:pathData="M45,35h18v2h-18zM45,41h18v2h-18zM45,53h18v2h-18z" />
+    <!-- Accent studio band -->
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M42,46h24v4h-24z" />
+    <!-- U-shaped yoke -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M34,47v7c0,11.05 8.95,20 20,20s20,-8.95 20,-20v-7" />
+    <!-- Stand stem -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#CBD5E1"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M54,74v10" />
+    <!-- Stand base -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:pathData="M40,84h28" />
+    <!-- Live dot -->
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M72,26A5,5 0,1 1,71.99 26Z" />
+</vector>
