@@ -107,18 +107,12 @@ class UpnpPortMapper(private val context: Context) {
 
             for (st in searchTargets) {
                 val query = buildString {
-                    append("M-SEARCH * HTTP/1.1
-")
-                    append("HOST: 239.255.255.250:1900
-")
-                    append("MAN: "ssdp:discover"
-")
-                    append("MX: 2
-")
-                    append("ST: $st
-")
-                    append("
-")
+                    append("M-SEARCH * HTTP/1.1\r\n")
+                    append("HOST: 239.255.255.250:1900\r\n")
+                    append("MAN: \"ssdp:discover\"\r\n")
+                    append("MX: 2\r\n")
+                    append("ST: $st\r\n")
+                    append("\r\n")
                 }
                 val bytes = query.toByteArray(Charsets.UTF_8)
                 val packet = DatagramPacket(bytes, bytes.size, multicastAddr, 1900)
@@ -246,8 +240,8 @@ class UpnpPortMapper(private val context: Context) {
             readTimeout = 3000
             requestMethod = "POST"
             doOutput = true
-            setRequestProperty("Content-Type", "text/xml; charset="utf-8"")
-            setRequestProperty("SOAPAction", ""$soapAction"")
+            setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
+            setRequestProperty("SOAPAction", "\"$soapAction\"")
         }
         return try {
             val payload = xmlBody.toByteArray(Charsets.UTF_8)
