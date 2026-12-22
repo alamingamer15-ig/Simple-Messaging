@@ -155,7 +155,7 @@ class UpnpPortMapper(private val context: Context) {
         val baseUrl = URL(descriptionUrl)
         for (target in candidates) {
             val regex = Regex(
-                "<service>.*?<serviceType>\s*${Regex.escape(target)}\s*</serviceType>.*?<controlURL>\s*(.*?)\s*</controlURL>.*?</service>",
+                "<service>.*?<serviceType>\\s*${Regex.escape(target)}\\s*</serviceType>.*?<controlURL>\\s*(.*?)\\s*</controlURL>.*?</service>",
                 setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
             )
             val match = regex.find(xml)
