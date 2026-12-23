@@ -97,17 +97,14 @@ class UpnpPortMapper(private val context: Context) {
             socket.soTimeout = 2500
             val multicastAddr = InetAddress.getByName("239.255.255.250")
             for (st in searchTargets) {
-                val query = "M-SEARCH * HTTP/1.1
-" +
-                    "HOST: 239.255.255.250:1900
-" +
-                    "MAN: "ssdp:discover"
-" +
-                    "MX: 2
-" +
-                    "ST: $st
+                val query = """
+                    M-SEARCH * HTTP/1.1
+                    HOST: 239.255.255.250:1900
+                    MAN: "ssdp:discover"
+                    MX: 2
+                    ST: $st
 
-"
+                """.trimIndent().replace("\n", "\r\n") + "\r\n"
                 val bytes = query.toByteArray(Charsets.UTF_8)
                 socket.send(DatagramPacket(bytes, bytes.size, multicastAddr, 1900))
 
@@ -216,8 +213,8 @@ class UpnpPortMapper(private val context: Context) {
             readTimeout = 3000
             requestMethod = "POST"
             doOutput = true
-            setRequestProperty("Content-Type", "text/xml; charset="utf-8"")
-            setRequestProperty("SOAPAction", ""$soapAction"")
+            setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
+            setRequestProperty("SOAPAction", "\"$soapAction\"")
         }
         return try {
             conn.outputStream.use { it.write(xmlBody.toByteArray(Charsets.UTF_8)) }
