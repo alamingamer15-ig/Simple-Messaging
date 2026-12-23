@@ -171,8 +171,7 @@ class WebRtcManager(
             ?: return sdp
         val pt = opusMatch.groupValues[1]
         val fmtpParams = "minptime=10;useinbandfec=1;usedtx=1;maxaveragebitrate=32000;stereo=0"
-        val fmtpRegex = Regex("""(a=fmtp:$pt\s+[^
-]*)""")
+        val fmtpRegex = Regex("""(a=fmtp:$pt\s+[^\r\n]*)""")
         return if (fmtpRegex.containsMatchIn(sdp)) {
             fmtpRegex.replace(sdp) { m ->
                 val line = m.groupValues[1]
@@ -183,11 +182,10 @@ class WebRtcManager(
                     "maxaveragebitrate=32000",
                     "stereo=0"
                 ).filterNot { kv -> line.contains(kv.substringBefore("=")) }
-                if (extras.isEmpty()) line else "$line;${extras.joinToString(";")}"
+                if (extras.isEmpty()) line else "$line;\${extras.joinToString(";")}"
             }
         } else {
-            sdp.replace(opusMatch.value, "${opusMatch.value}
-a=fmtp:$pt $fmtpParams")
+            sdp.replace(opusMatch.value, "\${opusMatch.value}\r\na=fmtp:$pt $fmtpParams")
         }
     }
 
