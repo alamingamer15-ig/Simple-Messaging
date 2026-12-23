@@ -2,10 +2,7 @@ package io.github.alamingamer15_ig.upnp
 
 import android.content.Context
 import android.net.wifi.WifiManager
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.HttpURLConnection
@@ -21,21 +18,20 @@ data class UpnpResult(
 )
 
 /**
- * Minimal zero-dependency UPnP IGD port mapper (SSDP + SOAP).
- * Avoids legacy Cling/jUPnP dependency issues on modern Android/Gradle.
+ * Zero-dependency, zero-coroutine UPnP IGD port mapper (SSDP + SOAP).
+ * Call mapPorts() / removeMappings() from a background thread.
  */
 class UpnpPortMapper(private val context: Context) {
 
+    @Volatile
     private var controlUrl: String? = null
+    @Volatile
     private var serviceType: String? = null
     private val activeMappings = mutableListOf<Pair<Int, String>>()
 
-    suspend fun mapPorts(
-        tcpSignalingPort: Int,
-        udpWebRtcPort: Int
-    ): UpnpResult = withContext(Dispatchers.IO) {
+    fun mapPorts(tcpSignalingPort: Int, udpWebRtcPort: Int): UpnpResult {
         val localIp = getLocalIpv4Address()
-            ?: return@withContext UpnpResult(false, message = "No local IPv4 address found")
+            ?: return UpnpResult(false, message = "No local IPv4 address found")
 
         val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
         val multicastLock = wifiManager?.createMulticastLock("P2PVoiceChatUPnP")?.apply {
@@ -43,37 +39,29 @@ class UpnpPortMapper(private val context: Context) {
             acquire()
         }
 
-        try {
+        return try {
             val location = discoverIgdLocation()
-                ?: return@withContext UpnpResult(
-                    false,
-                    message = "UPnP router not found on local network"
-                )
+                ?: return UpnpResult(false, message = "UPnP router not found on local network")
 
             val service = fetchControlService(location)
-                ?: return@withContext UpnpResult(
-                    false,
-                    message = "UPnP WANIPConnection service unavailable"
-                )
+                ?: return UpnpResult(false, message = "UPnP WANIPConnection service unavailable")
 
             controlUrl = service.first
             serviceType = service.second
 
             val tcpOk = addPortMapping(tcpSignalingPort, "TCP", localIp, "P2PVoiceChat-Signaling")
-            if (tcpOk) activeMappings.add(tcpSignalingPort to "TCP")
+            if (tcpOk) synchronized(activeMappings) { activeMappings.add(tcpSignalingPort to "TCP") }
 
             val udpOk = addPortMapping(udpWebRtcPort, "UDP", localIp, "P2PVoiceChat-WebRTC")
-            if (udpOk) activeMappings.add(udpWebRtcPort to "UDP")
+            if (udpOk) synchronized(activeMappings) { activeMappings.add(udpWebRtcPort to "UDP") }
 
             val externalIp = getExternalIpAddress()
-
             val msg = when {
                 tcpOk && udpOk -> "Mapped TCP $tcpSignalingPort & UDP $udpWebRtcPort"
                 tcpOk -> "Mapped TCP $tcpSignalingPort (UDP $udpWebRtcPort failed)"
                 udpOk -> "Mapped UDP $udpWebRtcPort (TCP $tcpSignalingPort failed)"
                 else -> "UPnP router rejected port mappings"
             }
-
             UpnpResult(success = tcpOk || udpOk, externalIp = externalIp, message = msg)
         } catch (e: Exception) {
             UpnpResult(false, message = "UPnP error: ${e.localizedMessage ?: "unknown"}")
@@ -84,14 +72,19 @@ class UpnpPortMapper(private val context: Context) {
         }
     }
 
-    suspend fun removeMappings() = withContext(Dispatchers.IO) {
-        val url = controlUrl ?: return@withContext
-        val svc = serviceType ?: return@withContext
-        val toRemove = activeMappings.toList()
-        activeMappings.clear()
+    fun removeMappings() {
+        val url = controlUrl ?: return
+        val svc = serviceType ?: return
+        val toRemove = synchronized(activeMappings) {
+            val copy = activeMappings.toList()
+            activeMappings.clear()
+            copy
+        }
         for ((port, proto) in toRemove) {
             runCatching { deletePortMapping(url, svc, port, proto) }
         }
+        controlUrl = null
+        serviceType = null
     }
 
     private fun discoverIgdLocation(): String? {
@@ -100,34 +93,31 @@ class UpnpPortMapper(private val context: Context) {
             "urn:schemas-upnp-org:service:WANIPConnection:1",
             "urn:schemas-upnp-org:service:WANPPPConnection:1"
         )
-
         DatagramSocket().use { socket ->
             socket.soTimeout = 2500
             val multicastAddr = InetAddress.getByName("239.255.255.250")
-
             for (st in searchTargets) {
-                val query = buildString {
-                    append("M-SEARCH * HTTP/1.1\r\n")
-                    append("HOST: 239.255.255.250:1900\r\n")
-                    append("MAN: \"ssdp:discover\"\r\n")
-                    append("MX: 2\r\n")
-                    append("ST: $st\r\n")
-                    append("\r\n")
-                }
-                val bytes = query.toByteArray(Charsets.UTF_8)
-                val packet = DatagramPacket(bytes, bytes.size, multicastAddr, 1900)
-                socket.send(packet)
+                val query = "M-SEARCH * HTTP/1.1
+" +
+                    "HOST: 239.255.255.250:1900
+" +
+                    "MAN: "ssdp:discover"
+" +
+                    "MX: 2
+" +
+                    "ST: $st
 
-                val buf = ByteArray(2048)
+"
+                val bytes = query.toByteArray(Charsets.UTF_8)
+                socket.send(DatagramPacket(bytes, bytes.size, multicastAddr, 1900))
+
+                val buf = ByteArray(1024)
                 val response = DatagramPacket(buf, buf.size)
                 runCatching {
                     socket.receive(response)
                     val text = String(response.data, 0, response.length, Charsets.UTF_8)
-                    val locationLine = text.lines()
-                        .firstOrNull { it.trim().lowercase().startsWith("location:") }
-                    if (locationLine != null) {
-                        return locationLine.substringAfter(":").trim()
-                    }
+                    val loc = text.lines().firstOrNull { it.trim().lowercase().startsWith("location:") }
+                    if (loc != null) return loc.substringAfter(":").trim()
                 }
             }
         }
@@ -145,35 +135,26 @@ class UpnpPortMapper(private val context: Context) {
         } finally {
             conn.disconnect()
         }
-
         val candidates = listOf(
             "urn:schemas-upnp-org:service:WANIPConnection:1",
             "urn:schemas-upnp-org:service:WANIPConnection:2",
             "urn:schemas-upnp-org:service:WANPPPConnection:1"
         )
-
         val baseUrl = URL(descriptionUrl)
         for (target in candidates) {
             val regex = Regex(
-                "<service>.*?<serviceType>\\s*${Regex.escape(target)}\\s*</serviceType>.*?<controlURL>\\s*(.*?)\\s*</controlURL>.*?</service>",
+                "<service>.*?<serviceType>\s*${Regex.escape(target)}\s*</serviceType>.*?<controlURL>\s*(.*?)\s*</controlURL>.*?</service>",
                 setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
             )
             val match = regex.find(xml)
             if (match != null) {
-                val rawControl = match.groupValues[1].trim()
-                val resolved = URL(baseUrl, rawControl).toString()
-                return resolved to target
+                return URL(baseUrl, match.groupValues[1].trim()).toString() to target
             }
         }
         return null
     }
 
-    private fun addPortMapping(
-        port: Int,
-        protocol: String,
-        internalClient: String,
-        description: String
-    ): Boolean {
+    private fun addPortMapping(port: Int, protocol: String, internalClient: String, description: String): Boolean {
         val url = controlUrl ?: return false
         val svc = serviceType ?: return false
         val body = """
@@ -196,12 +177,7 @@ class UpnpPortMapper(private val context: Context) {
         return sendSoap(url, "$svc#AddPortMapping", body).first
     }
 
-    private fun deletePortMapping(
-        url: String,
-        svc: String,
-        port: Int,
-        protocol: String
-    ): Boolean {
+    private fun deletePortMapping(url: String, svc: String, port: Int, protocol: String): Boolean {
         val body = """
             <?xml version="1.0"?>
             <s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" s:encodingStyle="http://schemas.xmlsoap.org/soap/encoding/">
@@ -230,8 +206,8 @@ class UpnpPortMapper(private val context: Context) {
         """.trimIndent()
         val (ok, response) = sendSoap(url, "$svc#GetExternalIPAddress", body)
         if (!ok || response == null) return null
-        val match = Regex("<NewExternalIPAddress>(.*?)</NewExternalIPAddress>").find(response)
-        return match?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+        return Regex("<NewExternalIPAddress>(.*?)</NewExternalIPAddress>")
+            .find(response)?.groupValues?.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun sendSoap(url: String, soapAction: String, xmlBody: String): Pair<Boolean, String?> {
@@ -240,30 +216,26 @@ class UpnpPortMapper(private val context: Context) {
             readTimeout = 3000
             requestMethod = "POST"
             doOutput = true
-            setRequestProperty("Content-Type", "text/xml; charset=\"utf-8\"")
-            setRequestProperty("SOAPAction", "\"$soapAction\"")
+            setRequestProperty("Content-Type", "text/xml; charset="utf-8"")
+            setRequestProperty("SOAPAction", ""$soapAction"")
         }
         return try {
-            val payload = xmlBody.toByteArray(Charsets.UTF_8)
-            conn.outputStream.use { it.write(payload) }
+            conn.outputStream.use { it.write(xmlBody.toByteArray(Charsets.UTF_8)) }
             val code = conn.responseCode
             val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use(BufferedReader::readText)
-            (code in 200..299) to text
+            (code in 200..299) to stream?.bufferedReader()?.use(BufferedReader::readText)
         } finally {
             conn.disconnect()
         }
     }
 
     companion object {
-        fun getLocalIpv4Address(): String? {
-            return runCatching {
-                NetworkInterface.getNetworkInterfaces()?.toList()
-                    ?.filter { it.isUp && !it.isLoopback }
-                    ?.flatMap { it.inetAddresses.toList() }
-                    ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
-                    ?.hostAddress
-            }.getOrNull()
-        }
+        fun getLocalIpv4Address(): String? = runCatching {
+            NetworkInterface.getNetworkInterfaces()?.toList()
+                ?.filter { it.isUp && !it.isLoopback }
+                ?.flatMap { it.inetAddresses.toList() }
+                ?.firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+                ?.hostAddress
+        }.getOrNull()
     }
 }

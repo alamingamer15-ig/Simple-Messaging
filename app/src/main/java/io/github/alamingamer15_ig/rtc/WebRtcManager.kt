@@ -15,8 +15,8 @@ import org.webrtc.SessionDescription
 import org.webrtc.audio.JavaAudioDeviceModule
 
 /**
- * Audio-only WebRTC manager for direct IP-to-IP voice over UDP.
- * No video tracks, no data channel text chat.
+ * Audio-only WebRTC manager tuned for low RAM + crisp voice quality (Opus mono, 32 kbps, FEC, DTX).
+ * No video factories, no video tracks, no data channels.
  */
 class WebRtcManager(
     context: Context,
@@ -47,22 +47,23 @@ class WebRtcManager(
     fun startPeerConnection() {
         closePeerConnection()
 
-        // Direct IP-to-IP: empty iceServers uses direct UDP host candidates (no STUN/TURN server).
+        // Direct IP-to-IP: empty iceServers uses UDP host candidates (no STUN/TURN server).
         val rtcConfig = PeerConnection.RTCConfiguration(emptyList()).apply {
             sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
             continualGatheringPolicy = PeerConnection.ContinualGatheringPolicy.GATHER_CONTINUALLY
+            // Keep RAM tight: no pre-allocated candidate pool & bounded jitter buffer
+            iceCandidatePoolSize = 0
+            audioJitterBufferMaxPackets = 50
+            audioJitterBufferFastAccelerate = true
+            bundlePolicy = PeerConnection.BundlePolicy.MAXBUNDLE
         }
 
         peerConnection = peerConnectionFactory.createPeerConnection(
             rtcConfig,
             object : PeerConnection.Observer {
-                override fun onIceCandidate(candidate: IceCandidate) {
-                    onIceCandidateGenerated(candidate)
-                }
-
-                override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) {
+                override fun onIceCandidate(candidate: IceCandidate) = onIceCandidateGenerated(candidate)
+                override fun onConnectionChange(newState: PeerConnection.PeerConnectionState) =
                     onConnectionStateChanged(newState)
-                }
 
                 override fun onSignalingChange(state: PeerConnection.SignalingState) {}
                 override fun onIceConnectionChange(state: PeerConnection.IceConnectionState) {}
@@ -81,6 +82,7 @@ class WebRtcManager(
             mandatory.add(MediaConstraints.KeyValuePair("googEchoCancellation", "true"))
             mandatory.add(MediaConstraints.KeyValuePair("googNoiseSuppression", "true"))
             mandatory.add(MediaConstraints.KeyValuePair("googAutoGainControl", "true"))
+            mandatory.add(MediaConstraints.KeyValuePair("googHighpassFilter", "true"))
         }
 
         audioSource = peerConnectionFactory.createAudioSource(audioConstraints)
@@ -98,8 +100,10 @@ class WebRtcManager(
         }
         pc.createOffer(object : SimpleSdpObserver() {
             override fun onCreateSuccess(desc: SessionDescription) {
-                pc.setLocalDescription(SimpleSdpObserver(), desc)
-                onOfferReady(desc.description)
+                val tuned = tuneOpusSdp(desc.description)
+                val tunedDesc = SessionDescription(desc.type, tuned)
+                pc.setLocalDescription(SimpleSdpObserver(), tunedDesc)
+                onOfferReady(tuned)
             }
         }, constraints)
     }
@@ -115,8 +119,10 @@ class WebRtcManager(
                 }
                 pc.createAnswer(object : SimpleSdpObserver() {
                     override fun onCreateSuccess(answerDesc: SessionDescription) {
-                        pc.setLocalDescription(SimpleSdpObserver(), answerDesc)
-                        onAnswerReady(answerDesc.description)
+                        val tuned = tuneOpusSdp(answerDesc.description)
+                        val tunedDesc = SessionDescription(answerDesc.type, tuned)
+                        pc.setLocalDescription(SimpleSdpObserver(), tunedDesc)
+                        onAnswerReady(tuned)
                     }
                 }, constraints)
             }
@@ -125,8 +131,7 @@ class WebRtcManager(
 
     fun handleAnswer(sdp: String) {
         val pc = peerConnection ?: return
-        val remoteDesc = SessionDescription(SessionDescription.Type.ANSWER, sdp)
-        pc.setRemoteDescription(SimpleSdpObserver(), remoteDesc)
+        pc.setRemoteDescription(SimpleSdpObserver(), SessionDescription(SessionDescription.Type.ANSWER, sdp))
     }
 
     fun addIceCandidate(sdpMid: String, sdpMLineIndex: Int, candidate: String) {
@@ -151,6 +156,39 @@ class WebRtcManager(
         closePeerConnection()
         runCatching { peerConnectionFactory.dispose() }
         runCatching { audioDeviceModule.release() }
+    }
+
+    /**
+     * Tunes Opus SDP fmtp for crisp speech with minimal buffer & CPU/RAM overhead:
+     * - mono (stereo=0): halves codec buffers for mic voice
+     * - maxaveragebitrate=32000: clean wideband/fullband voice clarity
+     * - useinbandfec=1: recovers lost UDP packets without large jitter buffers
+     * - usedtx=1: saves bandwidth & CPU during silence
+     * - minptime=10: low-latency frames
+     */
+    private fun tuneOpusSdp(sdp: String): String {
+        val opusMatch = Regex("""a=rtpmap:(\d+)\s+opus/48000/2""", RegexOption.IGNORE_CASE).find(sdp)
+            ?: return sdp
+        val pt = opusMatch.groupValues[1]
+        val fmtpParams = "minptime=10;useinbandfec=1;usedtx=1;maxaveragebitrate=32000;stereo=0"
+        val fmtpRegex = Regex("""(a=fmtp:$pt\s+[^
+]*)""")
+        return if (fmtpRegex.containsMatchIn(sdp)) {
+            fmtpRegex.replace(sdp) { m ->
+                val line = m.groupValues[1]
+                val extras = listOf(
+                    "minptime=10",
+                    "useinbandfec=1",
+                    "usedtx=1",
+                    "maxaveragebitrate=32000",
+                    "stereo=0"
+                ).filterNot { kv -> line.contains(kv.substringBefore("=")) }
+                if (extras.isEmpty()) line else "$line;${extras.joinToString(";")}"
+            }
+        } else {
+            sdp.replace(opusMatch.value, "${opusMatch.value}
+a=fmtp:$pt $fmtpParams")
+        }
     }
 
     private open class SimpleSdpObserver : SdpObserver {
