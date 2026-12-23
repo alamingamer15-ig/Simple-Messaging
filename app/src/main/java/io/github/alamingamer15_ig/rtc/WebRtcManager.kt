@@ -182,10 +182,10 @@ class WebRtcManager(
                     "maxaveragebitrate=32000",
                     "stereo=0"
                 ).filterNot { kv -> line.contains(kv.substringBefore("=")) }
-                if (extras.isEmpty()) line else "$line;\${extras.joinToString(";")}"
+                if (extras.isEmpty()) line else "$line;${extras.joinToString(";")}"
             }
         } else {
-            sdp.replace(opusMatch.value, "\${opusMatch.value}\r\na=fmtp:$pt $fmtpParams")
+            sdp.replace(opusMatch.value, "${opusMatch.value}\r\na=fmtp:$pt $fmtpParams")
         }
     }
 
